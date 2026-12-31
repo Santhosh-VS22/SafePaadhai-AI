@@ -130,7 +130,7 @@ impact strip; and a one-click **▶ Judge Demo (60 sec)** guided tour.
 Try this demo flow:
 1. Click **🌀 Michaung-like burst** — watch south Chennai turn red.
 2. Click **Velachery** — see the score, the 60-minute depth forecast and *why*.
-3. Find the safest route **Semmancheri → Anna Nagar**.
+3. Find the safest route **Semmancheri → Anna Nagar** — then see the **exact road route** on a real map (OpenStreetMap + OSRM) with turn-by-turn directions, distance/time, and an **Open in Google Maps** button that follows the same safe waypoints.
 4. Report an **open manhole** in Velachery — the risk updates instantly.
 5. Toggle alerts to **தமிழ்** and read the SMS a resident would receive.
 6. Check the **Authority action queue** — where pumps go first, and why.
