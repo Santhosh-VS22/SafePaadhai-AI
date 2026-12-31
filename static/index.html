@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SafePaadhai AI — Monsoon Safety OS for Everyone</title>
+<meta name="description" content="Hyperlocal flood intelligence: persona-personalised safety verdicts, safe routes, SOS and authority action queue for Chennai.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#dashboard">Skip to dashboard</a>
+<header>
+  <div>
+    <h1>🌊 SafePaadhai <span>AI</span></h1>
+    <p><b>Monsoon Safety OS for Everyone</b> · One flood, many journeys · Chennai pilot · simulated sensor demo</p>
+  </div>
+  <div class="header-actions">
+    <span id="apiStatus" class="badge" role="status">● Checking backend…</span>
+    <span id="userBadge" class="badge hidden"></span>
+    <button id="authBtn">Log in</button>
+    <button id="logoutBtn" class="hidden">Log out</button>
+  </div>
+</header>
+
+<nav class="mainnav" aria-label="Main">
+  <a href="#dashboard">Dashboard</a><a href="#routeCard">Safe route</a>
+  <a href="#queueCard">Action queue</a><a href="#reportCard">Report hazard</a>
+  <a href="#modelCard">AI model</a><a href="#feedbackCard">Feedback</a>
+</nav>
+
+<div id="banner" class="banner hidden" role="alert"></div>
+<div class="personas" id="personas" aria-label="Choose who you are"></div>
+<div class="impact" id="impact"></div>
+<div id="demoCaption"></div>
+
+<section class="controls card" aria-label="Scenario controls">
+  <div class="scenario-btns">
+    <button data-scenario="normal">☀️ Normal rain</button>
+    <button data-scenario="heavy" class="active">🌧️ Heavy rain</button>
+    <button data-scenario="extreme">🌀 Michaung-like burst</button>
+  </div>
+  <button id="demoBtn" class="primary">▶ Judge Demo (60 sec)</button>
+  <button id="largeBtn">🔠 Large text</button>
+  <label>Rainfall <b id="rainVal">38 mm/hr</b>
+    <input id="rain" type="range" min="0" max="100" value="38"></label>
+  <label>Tide <b id="tideVal">0.9 m</b>
+    <input id="tide" type="range" min="0" max="18" value="9"></label>
+  <label>Extra drain blockage <b id="blockVal">0%</b>
+    <input id="block" type="range" min="0" max="40" value="0"></label>
+</section>
+
+<main id="dashboard">
+  <section class="card map-card">
+    <h2>Live street-risk map <small>(click a zone)</small></h2>
+    <div id="mapWrap" class="loading-wrap"><div class="skeleton" id="mapSkeleton">Loading live risk data…</div>
+    <svg id="map" viewBox="0 0 640 520" role="img" aria-label="Chennai flood risk map"></svg></div>
+    <div class="legend">
+      <span><i class="dot low"></i>Low</span><span><i class="dot mod"></i>Moderate</span>
+      <span><i class="dot high"></i>High</span><span><i class="dot crit"></i>Critical</span>
+      <span><i class="line"></i>Safe route</span>
+    </div>
+    <div id="detail" class="detail">Select a zone to see why it is risky and what happens in the next hour.</div>
+  </section>
+
+  <aside>
+    <section class="card">
+      <h2>🛟 Am I safe?</h2>
+      <div id="amISafe" class="output">Pick your persona above, then tap a zone on the map.</div>
+      <div class="row" style="margin-top:10px">
+        <button id="voiceBtn" class="primary">🔊 Hear my alert</button>
+        <button id="safePointBtn">🏫 Nearest safe point</button>
+      </div>
+      <div id="safePointOut" class="output"></div>
+    </section>
+
+    <section class="card">
+      <h2>🆘 Need help / SOS</h2>
+      <form id="sosForm" class="row">
+        <label class="sr" for="sosNeed">What do you need?</label>
+        <select id="sosNeed"><option>Rescue needed</option><option>Medical help</option>
+        <option>Food &amp; water</option><option>Power / electrical danger</option>
+        <option>Elderly / child assistance</option></select>
+        <button type="submit" class="sos" id="sosBtn">Send SOS</button>
+      </form>
+      <div id="sosOut" class="output">SOS is saved to the database and boosts your zone in the authority queue.</div>
+    </section>
+
+    <section class="card" id="routeCard">
+      <h2>🧭 Safest route</h2>
+      <form id="routeForm" class="row">
+        <label class="sr" for="from">From</label><select id="from"></select><span>→</span>
+        <label class="sr" for="to">To</label><select id="to"></select>
+        <button type="submit" class="primary" id="routeBtn">Find safe route</button>
+      </form>
+      <div id="routeOut" class="output">Risk-weighted routing avoids flooded streets, underpasses and reported hazards.</div>
+    </section>
+
+    <section class="card" id="queueCard">
+      <h2>🚨 Authority action queue</h2>
+      <p class="hint">Where should pumps &amp; rescue go first? Risk × who is exposed. Officers can acknowledge/resolve reports below.</p>
+      <ol id="queue" class="queue"></ol>
+      <h3>Recent citizen reports</h3>
+      <div id="reportsList" class="output">Loading reports…</div>
+    </section>
+
+    <section class="card" id="reportCard">
+      <h2>📣 Report a hazard</h2>
+      <form id="reportForm">
+        <div class="row">
+          <label class="sr" for="reportSeg">Zone</label><select id="reportSeg"></select>
+          <label class="sr" for="reportHazard">Hazard (or let AI classify)</label>
+          <select id="reportHazard">
+            <option value="">🤖 Let AI classify my description</option>
+            <option>blocked drain</option><option>open manhole</option>
+            <option>waterlogging</option><option>electrical hazard</option>
+            <option>fallen tree</option><option>underpass flooding</option>
+          </select>
+        </div>
+        <label for="reportText" style="display:block;margin-top:10px;color:var(--muted);font-size:13px">
+          Describe what you see (English or Tamil words work)</label>
+        <textarea id="reportText" rows="2" maxlength="1000"
+          placeholder="e.g. manhole cover missing near bus stop, water flowing inside"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="classifyBtn">🤖 AI classify</button>
+          <button type="submit" class="primary" id="reportBtn">Submit report</button>
+        </div>
+      </form>
+      <div id="reportOut" class="output">Reports are saved, AI-classified and instantly re-score the street.</div>
+    </section>
+
+    <section class="card">
+      <h2>📱 Alerts <button id="langBtn" class="small">தமிழ் / English</button></h2>
+      <div id="alerts" class="alerts"><div class="skeleton">Loading alerts…</div></div>
+    </section>
+
+    <section class="card" id="modelCard">
+      <h2>🧠 AI model card</h2>
+      <div id="modelOut" class="output">Loading model information…</div>
+    </section>
+
+    <section class="card" id="feedbackCard">
+      <h2>💬 Feedback</h2>
+      <form id="feedbackForm">
+        <div class="row">
+          <label>Rating <select id="fbRating"><option>5</option><option>4</option>
+          <option>3</option><option>2</option><option>1</option></select></label>
+          <input id="fbName" type="text" maxlength="80" placeholder="Your name (optional)">
+        </div>
+        <textarea id="fbMsg" rows="2" maxlength="1000" required
+          placeholder="What should we improve before the hackathon?" style="margin-top:8px"></textarea>
+        <button type="submit" class="primary" style="margin-top:8px">Send feedback</button>
+      </form>
+      <div id="feedbackOut" class="output"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>Demo uses simulated sensors, clearly labelled. ML models are trained on documented
+synthetic/authored data — see the model card. Production: AWS IoT Core · Lambda · DynamoDB ·
+SageMaker · Bedrock · SNS. Always follow official IMD / municipal advisories.</footer>
+
+<div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-card">
+    <button id="authClose" class="modal-close" aria-label="Close">✕</button>
+    <h2 id="authTitle">Log in</h2>
+    <form id="authForm">
+      <label id="nameField" class="hidden">Name
+        <input id="authName" type="text" maxlength="80" autocomplete="name"></label>
+      <label>Email <input id="authEmail" type="email" required autocomplete="email"
+        placeholder="you@example.com"></label>
+      <label>Password <input id="authPassword" type="password" required minlength="8"
+        autocomplete="current-password" placeholder="8+ characters, letters + digits"></label>
+      <label id="personaField" class="hidden">I am a
+        <select id="authPersona"><option value="student">🎓 Student</option>
+        <option value="elderly">👵 Elderly / Wheelchair</option>
+        <option value="parent">👨‍👩‍👧 Parent &amp; Child</option>
+        <option value="delivery">🛵 Delivery Rider</option>
+        <option value="ambulance">🚑 Ambulance</option>
+        <option value="officer">🏛️ Ward Officer</option></select></label>
+      <div id="authError" class="form-error" role="alert"></div>
+      <button type="submit" class="primary" id="authSubmit" style="width:100%">Log in</button>
+    </form>
+    <p class="hint" id="authToggleWrap">New here? <button id="authToggle" class="linklike">Create an account</button></p>
+    <p class="hint">Demo officer: officer@safepaadhai.demo / Officer@123<br>
+    Demo citizen: citizen@safepaadhai.demo / Citizen@123</p>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
