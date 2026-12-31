@@ -67,9 +67,51 @@ body.large{font-size:118%} body.large .detail,body.large .output{line-height:1.8
   .steps{margin:8px 0 0;padding-left:22px;line-height:1.55}
   .steps li{margin:4px 0}
   .steps .dist{color:#9db8d2;font-size:.9em}
+
+  /* ---- Geographical Risk Intelligence (MapLibre) ---- */
+  .geo-card{scroll-margin-top:12px}
+  .geo-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .geo-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;margin-top:10px}
+  @media(max-width:980px){.geo-layout{grid-template-columns:1fr}}
+  .geo-map-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid #2a4a6b;min-height:440px;background:#081b2f}
+  #geoMap{position:absolute;inset:0;min-height:440px}
+  @media(max-width:640px){.geo-map-wrap,#geoMap{min-height:360px}}
+  .geo-search-wrap{position:absolute;z-index:5;top:12px;left:12px;width:min(360px,calc(100% - 90px))}
+  .geo-search-wrap input{width:100%;padding:12px 16px;border-radius:999px;border:1px solid #24557e;
+    background:rgba(8,27,47,.94);color:var(--text);font:inherit;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  .geo-suggestions{margin-top:6px;background:rgba(8,27,47,.97);border:1px solid #24557e;border-radius:14px;
+    overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .geo-suggestions button{display:block;width:100%;text-align:left;background:none;border:none;
+    border-bottom:1px solid #173a58;border-radius:0;padding:11px 14px;color:var(--text)}
+  .geo-suggestions button:hover{background:#123453}
+  .geo-legend{position:absolute;z-index:5;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;
+    background:rgba(8,27,47,.92);border:1px solid #24557e;border-radius:999px;padding:8px 14px;
+    font-size:12.5px;color:var(--muted)}
+  .geo-sidebar{min-width:0}
+  .geo-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#081b2f;
+    border:1px solid #173a58;border-radius:12px;padding:11px 13px;font-size:13.5px}
+  .geo-filters label{display:flex;gap:5px;align-items:center;cursor:pointer}
+  .geo-filters input{accent-color:var(--teal);width:16px;height:16px}
+  .geo-error{color:#ff8fa3!important}
+  .geo-info-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .geo-info-head .score{font-size:30px;font-weight:800}
+  .geo-sidebar h3{margin:14px 0 6px;font-size:15px}
+  .geo-spark{width:100%;max-width:320px;height:56px;background:#06121f;border-radius:8px}
+  .geo-nearby{display:flex;flex-direction:column;gap:6px}
+  .geo-nearby-btn{text-align:left;width:100%}
+  .geo-fallback{display:flex;flex-direction:column;gap:6px;padding:64px 14px 14px;overflow:auto;max-height:440px}
+  .geo-route-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+  @media(max-width:760px){.geo-route-grid{grid-template-columns:1fr}}
+  .geo-route-card{background:#081b2f;border:1px solid #24557e;border-radius:14px;padding:14px;line-height:1.6}
+  .geo-route-card.rec{border-color:var(--teal)}
+  .geo-card.geo-light .geo-filters,.geo-card.geo-light .geo-route-card{background:#eef6ff;color:#123}
+  .geo-card.geo-light .detail{background:#f4faff;color:#123}
+  .geo-card.geo-light .why{color:#456}
+  .maplibregl-ctrl-attrib{font-size:10px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
 // ---- Exact road route, Google-Maps style ----
 // SafePaadhai picks the safest zones; then the real road geometry and
 // turn-by-turn steps through those safe waypoints come from OSRM/OpenStreetMap.
@@ -98,7 +140,7 @@ function stepText(st){
 async function showExactRoute(pathIds){
   const box = document.getElementById("exactRoute");
   if(!box) return;
-  const pts = pathIds.map(id=>byId[id]).filter(p=>p && p.lat && p.lng);
+  const pts = pathIds.map(id=>segments.find(x=>x.id===id)).filter(p=>p && p.lat && p.lng);
   if(pts.length<2){ box.innerHTML=""; return; }
   const g = gmapsUrl(pts);
   box.innerHTML = '<div class="exact-head"><b>🗺️ Exact road route</b>'+
@@ -141,6 +183,8 @@ async function showExactRoute(pathIds){
 }
 
 </script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </head>
 <body>
 <header>
@@ -243,6 +287,64 @@ async function showExactRoute(pathIds){
     </section>
   </aside>
 </main>
+
+<section class="card geo-card" id="geoCard" aria-label="Geographical risk intelligence map">
+  <div class="geo-head">
+    <div>
+      <h2>🗺️ Geographical Risk Intelligence</h2>
+      <p class="hint">Click any node in the network graph above — this real map flies to that
+      place (actual latitude/longitude), highlights it, and shows nearby risk, reports,
+      precautions and history. Demo sensor data is labelled; the map, coordinates and
+      road routing are real.</p>
+    </div>
+    <div class="row">
+      <label class="sr" for="geoLayerSelect">Map layer</label>
+      <select id="geoLayerSelect">
+        <option value="dark">🌙 Dark (CARTO)</option>
+        <option value="streets">🗺️ Streets (OpenStreetMap)</option>
+        <option value="light">☀️ Light (CARTO)</option>
+        <option value="satellite">🛰️ Satellite (Esri)</option>
+      </select>
+      <button id="geoThemeBtn" type="button">☀️ Light map</button>
+      <button id="geoLocateBtn" type="button">📍 My location</button>
+      <button id="geoCompareBtn" type="button" class="primary">🧭 Compare routes</button>
+    </div>
+  </div>
+  <div class="geo-layout">
+    <div class="geo-map-wrap" id="geoMapWrap">
+      <div class="geo-search-wrap">
+        <label class="sr" for="geoSearch">Search locations</label>
+        <input id="geoSearch" type="text" placeholder="🔎 Search locations — try Velachery"
+               autocomplete="off">
+        <div id="geoSuggestions" class="geo-suggestions hidden"></div>
+      </div>
+      <div id="geoMap" role="application" aria-label="Interactive geographical flood risk map"></div>
+      <div class="geo-legend" aria-label="Risk legend">
+        <b>Risk</b>
+        <span><i class="dot crit"></i>Critical ≥75</span>
+        <span><i class="dot high"></i>High 55–74</span>
+        <span><i class="dot mod"></i>Moderate 35–54</span>
+        <span><i class="dot low"></i>Low &lt;35</span>
+      </div>
+    </div>
+    <aside class="geo-sidebar">
+      <div class="geo-filters" aria-label="Risk filters and layers">
+        <b>Show:</b>
+        <label><input type="checkbox" data-geo-filter="CRITICAL" checked> 🔴 Critical</label>
+        <label><input type="checkbox" data-geo-filter="HIGH" checked> 🟠 High</label>
+        <label><input type="checkbox" data-geo-filter="MODERATE" checked> 🟡 Moderate</label>
+        <label><input type="checkbox" data-geo-filter="LOW" checked> 🟢 Low</label>
+        <label><input type="checkbox" id="geoHeatToggle"> 🔥 Heatmap</label>
+        <label><input type="checkbox" id="geoCirclesToggle" checked> ⭕ Risk zones</label>
+        <label><input type="checkbox" id="geoClusterToggle" checked> 🧩 Clustering</label>
+      </div>
+      <div id="geoStatus" class="output" role="status">Map loads when you scroll here, or tap a graph node.</div>
+      <div id="geoInfo" class="detail">Select a location in the graph, search, or tap a marker.</div>
+    </aside>
+  </div>
+  <div id="routeCompare" class="output"></div>
+</section>
+
 
 <footer>Demo uses simulated sensors. Production: AWS IoT Core · Lambda · DynamoDB · SageMaker · Bedrock · SNS.
 Always follow official IMD / municipal advisories.</footer>
@@ -369,7 +471,7 @@ function drawMap(){
       <text x="${x+13}" y="${y+4}">${seg.name.split(" (")[0].split(" /")[0]} · ${Math.round(seg.risk_score)}</text></g>`;
   }
   $("map").innerHTML = svg;
-  document.querySelectorAll(".zone").forEach(el=>el.addEventListener("click",()=>showDetail(el.dataset.id)));
+  document.querySelectorAll(".zone").forEach(el=>el.addEventListener("click",()=>selectLocation(el.dataset.id,{fromGraph:true})));
 }
 function showDetail(id){
   selectedId=id;
@@ -388,6 +490,7 @@ function showDetail(id){
 function refresh(){
   segments = assessAll();
   drawMap();
+  if (typeof updateGeoData==="function") updateGeoData();
   if (selectedId) showDetail(selectedId);
   const queue=[...segments].map(s=>({...s, priority_score:Math.round((s.priority_score+(sosZones.has(s.id)?15:0))*10)/10, sos:sosZones.has(s.id)})).sort((a,b)=>b.priority_score-a.priority_score).slice(0,5);
   $("queue").innerHTML = queue.map(s=>`<li><b>${s.name}</b>${s.sos?" 🆘":""} — priority ${s.priority_score}
@@ -409,7 +512,7 @@ function fillSelects(){
 $("routeBtn").addEventListener("click",()=>{
   const res=safestRoute($("from").value,$("to").value);
   if(!res){ $("routeOut").textContent="No route found."; return; }
-  routePath=res.path; drawMap(); showExactRoute(res.path);
+  routePath=res.path; drawMap(); showExactRoute(res.path); loadRouteCompare($("from").value,$("to").value);
   const short = (typeof shortestRoute==="function") ? shortestRoute($("from").value,$("to").value) : null;
   const proof = short && short.max_risk>res.max_risk
     ? `<br>🛡️ Shortest route peaks at risk <b>${short.max_risk}</b> (${short.distance_km} km). SafePaadhai cuts peak risk by <b>${Math.round((1-res.max_risk/short.max_risk)*100)}%</b>.` : "";
@@ -590,8 +693,577 @@ $("demoBtn").addEventListener("click", async () => {
   cap.style.display="none"; demoRunning=false;
 });
 
+
+// ===== Geographical Risk Intelligence (MapLibre GL + OpenStreetMap) =====
+// Graph node -> real map: clicking a network-graph zone flies the
+// geographical map to that zone's actual latitude/longitude, highlights
+// it, and shows risk detail, nearby hotspots, history and precautions.
+// Full-stack build reads /api/locations, /api/nearby, /api/history and
+// /api/routes/compare with a segment-data fallback; the standalone
+// one-click build computes the same views from its inline demo data.
+// Demo/simulated data is labelled as such; routes are never "guaranteed safe".
+const GEO_STANDALONE = typeof SEGMENTS !== "undefined";
+const GEO_CATEGORIES = ["CRITICAL", "HIGH", "MODERATE", "LOW"];
+let geoMap = null, geoReady = false, geoSelectedId = null, geoCluster = true;
+let geoTheme = "dark", geoPulseTimer = null, geoUserMarker = null;
+const geoFilters = new Set(GEO_CATEGORIES);
+
+function geoEsc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function geoDepth60(s) {
+  return s.forecast60 ?? s.forecast?.["60_min_cm"] ?? s.forecast_depth_cm?.["60_min_cm"] ?? "–";
+}
+function geoSeg(id) { return segments.find(s => s.id === id); }
+function geoFeature(s) {
+  return { type: "Feature",
+    geometry: { type: "Point", coordinates: [s.lng, s.lat] },
+    properties: { id: s.id, name: s.name, risk_score: s.risk_score,
+      risk_level: s.risk_level, risk_category: s.risk_level,
+      colour: COLOUR[s.risk_level] } };
+}
+function geoGeoJSON() {
+  return { type: "FeatureCollection",
+           features: segments.filter(s => geoFilters.has(s.risk_level)).map(geoFeature) };
+}
+function geoHaversine(aLat, aLng, bLat, bLng) {
+  const R = 6371.0088, p = Math.PI / 180;
+  const dLat = (bLat - aLat) * p, dLng = (bLng - aLng) * p;
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(aLat * p) * Math.cos(bLat * p) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function geoNearbyLocal(seg, radiusKm = 8) {
+  return segments.filter(s => s.id !== seg.id)
+    .map(s => ({ ...s, distance_km: Math.round(
+      geoHaversine(seg.lat, seg.lng, s.lat, s.lng) * 100) / 100 }))
+    .filter(s => s.distance_km <= radiusKm)
+    .sort((a, b) => a.distance_km - b.distance_km);
+}
+function geoPrecautions(s) {
+  const base = {
+    CRITICAL: ["Avoid this area and all underpasses; never walk or drive through floodwater.",
+      "Move vehicles and valuables to higher ground now.",
+      "Elderly, children and wheelchair users: move to a safe point early, with help."],
+    HIGH: ["Avoid low-lying streets and underpasses; use the recommended lower-risk route.",
+      "Keep phone charged; share live location with family.",
+      "Watch for open manholes hidden under water."],
+    MODERATE: ["Travel carefully; expect waterlogging on low stretches.",
+      "Avoid shortcuts through underpasses and marsh-edge roads."],
+    LOW: ["Routine caution — rain can change conditions quickly; re-check before travelling."],
+  }[s.risk_level] || [];
+  if ((s.hazards || []).includes("open manhole"))
+    base.push("Open manhole reported here — keep away from drain edges.");
+  if ((s.hazards || []).includes("underpass flooding"))
+    base.push("Underpass flooding reported — never enter a flooded underpass.");
+  return base;
+}
+function geoDemoHistory(s) {
+  // Deterministic DEMO trend ending at the current score (not measured).
+  let seed = 0; for (const ch of s.id) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+  const pts = [], now = Date.now();
+  for (let i = 24; i >= 0; i--) {
+    const frac = 1 - i / 24;
+    const wave = Math.sin((seed + (24 - i) * 37) * Math.PI / 180) * 6;
+    const score = i === 0 ? s.risk_score
+      : Math.max(2, Math.min(99, s.risk_score * (0.35 + 0.65 * frac) + wave));
+    pts.push({ timestamp: new Date(now - i * 3600e3).toISOString(),
+               risk_score: Math.round(score * 10) / 10 });
+  }
+  return { source: "demo", is_demo: true, points: pts,
+           note: "Deterministic demo trend — not measured history." };
+}
+function geoSparkline(points) {
+  if (!points?.length) return "<span class='why'>No history available.</span>";
+  const w = 260, h = 56, max = 100;
+  const xy = points.map((p, i) =>
+    `${(i / Math.max(1, points.length - 1) * w).toFixed(1)},${(h - p.risk_score / max * (h - 6) - 3).toFixed(1)}`);
+  const last = points[points.length - 1];
+  return `<svg class="geo-spark" viewBox="0 0 ${w} ${h}" role="img"
+      aria-label="Risk trend, latest ${last.risk_score}">
+    <polyline points="${xy.join(" ")}" fill="none" stroke="#19c2c2" stroke-width="2.5"/>
+    <circle cx="${xy[xy.length - 1].split(",")[0]}" cy="${xy[xy.length - 1].split(",")[1]}" r="3.5" fill="#ff3b57"/></svg>
+    <div class="why">${points.length} points · latest ${last.risk_score} · ${geoEsc(last.timestamp || "")}</div>`;
+}
+
+const GEO_BASEMAPS = {
+  streets: { label: "Streets (OpenStreetMap)",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    attribution: "© OpenStreetMap contributors" },
+  dark: { label: "Dark (CARTO)",
+    tiles: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+    attribution: "© OpenStreetMap contributors © CARTO" },
+  light: { label: "Light (CARTO)",
+    tiles: ["https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+            "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+            "https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"],
+    attribution: "© OpenStreetMap contributors © CARTO" },
+  satellite: { label: "Satellite (Esri)",
+    tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+    attribution: "Esri, Maxar, Earthstar Geographics" },
+};
+function geoStyle(basemap) {
+  const b = GEO_BASEMAPS[basemap] || GEO_BASEMAPS.dark;
+  return { version: 8,
+    sources: { basemap: { type: "raster", tiles: b.tiles, tileSize: 256,
+                          attribution: b.attribution } },
+    layers: [{ id: "basemap", type: "raster", source: "basemap" }] };
+}
+
+function geoSetStatus(msg, isError) {
+  const el = $("geoStatus");
+  if (el) { el.textContent = msg; el.classList.toggle("geo-error", !!isError); }
+}
+function geoAddZoneLayers() {
+  if (!geoMap) return;
+  for (const id of ["geo-clusters", "geo-cluster-count", "geo-points",
+                    "geo-heat", "geo-circles", "geo-selected", "geo-selected-dot"])
+    if (geoMap.getLayer(id)) geoMap.removeLayer(id);
+  for (const id of ["geo-zones", "geo-selected-src"])
+    if (geoMap.getSource(id)) geoMap.removeSource(id);
+
+  geoMap.addSource("geo-zones", { type: "geojson", data: geoGeoJSON(),
+    cluster: geoCluster, clusterMaxZoom: 13, clusterRadius: 45 });
+  geoMap.addLayer({ id: "geo-heat", type: "heatmap", source: "geo-zones",
+    layout: { visibility: $("geoHeatToggle")?.checked ? "visible" : "none" },
+    paint: { "heatmap-weight": ["interpolate", ["linear"], ["get", "risk_score"], 0, 0, 100, 1],
+      "heatmap-intensity": 1.1, "heatmap-radius": 42, "heatmap-opacity": 0.75,
+      "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+        0, "rgba(46,213,115,0)", 0.35, "#ffb020", 0.65, "#ff7a1a", 1, "#ff3b57"] } });
+  geoMap.addLayer({ id: "geo-circles", type: "circle", source: "geo-zones",
+    filter: ["!", ["has", "point_count"]],
+    layout: { visibility: $("geoCirclesToggle")?.checked ? "visible" : "none" },
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 26, 14, 90],
+      "circle-color": ["get", "colour"], "circle-opacity": 0.16,
+      "circle-stroke-color": ["get", "colour"], "circle-stroke-width": 1.5,
+      "circle-stroke-opacity": 0.55 } });
+  geoMap.addLayer({ id: "geo-clusters", type: "circle", source: "geo-zones",
+    filter: ["has", "point_count"],
+    paint: { "circle-color": "#123453", "circle-stroke-color": "#19c2c2",
+      "circle-stroke-width": 2,
+      "circle-radius": ["step", ["get", "point_count"], 17, 5, 22, 10, 27] } });
+  geoMap.addLayer({ id: "geo-cluster-count", type: "symbol", source: "geo-zones",
+    filter: ["has", "point_count"],
+    layout: { "text-field": "{point_count_abbreviated}", "text-size": 13 },
+    paint: { "text-color": "#eaf4ff" } });
+  geoMap.addLayer({ id: "geo-points", type: "circle", source: "geo-zones",
+    filter: ["!", ["has", "point_count"]],
+    paint: { "circle-radius": ["interpolate", ["linear"], ["get", "risk_score"], 0, 8, 100, 15],
+      "circle-color": ["get", "colour"], "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 2 } });
+
+  const sel = geoSelectedId ? geoSeg(geoSelectedId) : null;
+  geoMap.addSource("geo-selected-src", { type: "geojson",
+    data: { type: "FeatureCollection", features: sel ? [geoFeature(sel)] : [] } });
+  geoMap.addLayer({ id: "geo-selected", type: "circle", source: "geo-selected-src",
+    paint: { "circle-radius": 22, "circle-color": "rgba(25,194,194,0.18)",
+      "circle-stroke-color": "#19c2c2", "circle-stroke-width": 3 } });
+  geoMap.addLayer({ id: "geo-selected-dot", type: "circle", source: "geo-selected-src",
+    paint: { "circle-radius": 7, "circle-color": "#ffffff",
+      "circle-stroke-color": "#19c2c2", "circle-stroke-width": 3 } });
+  geoStartPulse();
+}
+function geoStartPulse() {
+  clearInterval(geoPulseTimer);
+  let r = 16, growing = true;
+  geoPulseTimer = setInterval(() => {
+    if (!geoMap || !geoReady || !geoMap.getLayer("geo-selected")) return;
+    r += growing ? 1.2 : -1.2;
+    if (r > 30) growing = false; if (r < 16) growing = true;
+    try { geoMap.setPaintProperty("geo-selected", "circle-radius", r); } catch (e) {}
+  }, 90);
+}
+function updateGeoData() {
+  if (!geoMap || !geoReady) return;
+  const src = geoMap.getSource("geo-zones");
+  if (src) src.setData(geoGeoJSON());
+  const sel = geoSelectedId ? geoSeg(geoSelectedId) : null;
+  const ssrc = geoMap.getSource("geo-selected-src");
+  if (ssrc) ssrc.setData({ type: "FeatureCollection",
+                           features: sel ? [geoFeature(sel)] : [] });
+  if (geoSelectedId) renderGeoInfo(geoSelectedId, { keepMap: true });
+}
+
+async function geoFetchDetail(seg) {
+  if (GEO_STANDALONE) return null;
+  try {
+    const q = scenarioQuery();
+    const [detail, nearby, history] = await Promise.all([
+      api(`/api/locations/${seg.id}?${q}`),
+      api(`/api/nearby?lat=${seg.lat}&lng=${seg.lng}&radius_km=8&${q}`),
+      api(`/api/history?zone=${seg.id}&${q}`),
+    ]);
+    return { detail: detail.location,
+             nearby: (nearby.nearby || []).filter(n => n.id !== seg.id),
+             history };
+  } catch (e) {
+    geoSetStatus("Geo APIs unreachable — showing segment data fallback. " + e.message, true);
+    return null;
+  }
+}
+
+async function renderGeoInfo(id, opts = {}) {
+  const seg = geoSeg(id);
+  const panel = $("geoInfo");
+  if (!seg || !panel) return;
+  geoSelectedId = id;
+  panel.innerHTML = `<div class="skeleton">Loading ${geoEsc(seg.name)} risk intelligence…</div>`;
+  const remote = await geoFetchDetail(seg);
+  if (geoSelectedId !== id) return;               // user clicked elsewhere
+  const d = remote?.detail || {};
+  const nearby = remote?.nearby?.length ? remote.nearby : geoNearbyLocal(seg);
+  const history = remote?.history || geoDemoHistory(seg);
+  const reports = d.recent_reports || (GEO_STANDALONE
+    ? (citizenHazards[seg.id] || []).map(h => ({ hazard: h, status: "open (this device)" }))
+    : []);
+  const precautions = d.precautions || geoPrecautions(seg);
+  const factors = d.risk_factors || seg.top_factors || [];
+  panel.innerHTML = `
+    <div class="geo-info-head">
+      <span class="score" style="color:${COLOUR[seg.risk_level]}">${seg.risk_score}</span>
+      <span class="pill ${seg.risk_level}">${seg.risk_level} RISK</span>
+      <b>${geoEsc(seg.name)}</b>
+    </div>
+    <div class="why">📍 ${seg.lat.toFixed(4)}, ${seg.lng.toFixed(4)} ·
+      water now <b>${seg.water_depth_cm} cm</b> → 60 min <b>${geoDepth60(seg)} cm</b><br>
+      Source: ${geoEsc(d.data_source || "demo (simulated sensors, approximate zone centroids)")} ·
+      updated ${geoEsc(d.last_updated || new Date().toISOString())}</div>
+    <h3>Why this risk?</h3>
+    <ul class="checklist">${factors.map(f =>
+      `<li>${geoEsc(f.factor)} (${f.contribution_pct}%)</li>`).join("") || "<li>—</li>"}</ul>
+    <h3>Recommended precautions</h3>
+    <ul class="checklist">${precautions.map(p => `<li>${geoEsc(p)}</li>`).join("")}</ul>
+    <h3>Recent reports</h3>
+    ${reports.length ? reports.slice(0, 5).map(r =>
+      `<div class="report-row"><b>${geoEsc(r.hazard)}</b> · ${geoEsc(r.status || "open")}
+       ${r.description ? `<span class="why">${geoEsc(r.description)}</span>` : ""}
+       ${r.created_at ? `<span class="why">${geoEsc(r.created_at)}</span>` : ""}</div>`).join("")
+      : `<div class="why">No recent reports for this zone.</div>`}
+    <h3>Historical risk trend ${history.is_demo ? "(demo)" : ""}</h3>
+    ${geoSparkline(history.points)}
+    <div class="why">${geoEsc(history.note || ("Source: " + (history.source || "database")))}</div>
+    <h3>Nearby locations &amp; risk</h3>
+    <div class="geo-nearby">${nearby.slice(0, 6).map(n => `
+      <button class="geo-nearby-btn" data-geo-near="${n.id}">
+        <i class="dot" style="background:${COLOUR[n.risk_level]}"></i>
+        ${geoEsc(n.name.split(" (")[0].split(" /")[0])} · <b>${Math.round(n.risk_score)}</b>
+        <span class="why">${n.distance_km} km</span></button>`).join("")
+      || "<span class='why'>No zones within 8 km.</span>"}</div>
+    <div class="row" style="margin-top:10px">
+      <button id="geoRouteTo" class="primary">🧭 Route here (lowest risk)</button>
+      <a class="gmaps-btn" target="_blank" rel="noopener"
+         href="https://www.google.com/maps/search/?api=1&query=${seg.lat},${seg.lng}">Open in Google Maps ↗</a>
+    </div>`;
+  panel.querySelectorAll("[data-geo-near]").forEach(b =>
+    b.addEventListener("click", () => selectLocation(b.dataset.geoNear, { fromGraph: true })));
+  $("geoRouteTo")?.addEventListener("click", () => {
+    const from = $("from")?.value || "semmancheri";
+    if ($("to")) $("to").value = id;
+    if (GEO_STANDALONE) $("routeBtn")?.click();
+    else $("routeForm")?.requestSubmit();
+    $("routeCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (from === id) geoSetStatus("Start and destination are the same zone — pick a different start.", true);
+  });
+  updateGeoDataSelectionOnly();
+}
+function updateGeoDataSelectionOnly() {
+  if (!geoMap || !geoReady) return;
+  const sel = geoSelectedId ? geoSeg(geoSelectedId) : null;
+  geoMap.getSource("geo-selected-src")?.setData(
+    { type: "FeatureCollection", features: sel ? [geoFeature(sel)] : [] });
+}
+
+// Graph node / marker / search all funnel through here.
+function selectLocation(id, opts = {}) {
+  const seg = geoSeg(id);
+  if (!seg) return;
+  geoSelectedId = id;
+  showDetail(id);
+  if (opts.scroll !== false)
+    $("geoCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const fly = () => {
+    if (!geoMap) return;
+    geoMap.flyTo({ center: [seg.lng, seg.lat], zoom: Math.max(geoMap.getZoom(), 13.5),
+                   speed: 1.1, curve: 1.4, essential: true });
+  };
+  if (geoReady) fly();
+  else initGeoMap().then(fly);
+  renderGeoInfo(id);
+}
+
+function geoFallbackList(reason) {
+  const wrap = $("geoMapWrap");
+  if (!wrap) return;
+  geoSetStatus("Interactive map unavailable (" + reason + "). " +
+    "Location list below still works — tap a place for full risk detail.", true);
+  $("geoMap").innerHTML = `<div class="geo-fallback">${segments.map(s => `
+    <button class="geo-nearby-btn" data-geo-fallback="${s.id}">
+      <i class="dot" style="background:${COLOUR[s.risk_level]}"></i>
+      ${geoEsc(s.name)} · <b>${Math.round(s.risk_score)}</b> ${s.risk_level}
+      <span class="why">${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}</span></button>`).join("")}</div>`;
+  document.querySelectorAll("[data-geo-fallback]").forEach(b =>
+    b.addEventListener("click", () => selectLocation(b.dataset.geoFallback, { scroll: false })));
+}
+
+let geoInitPromise = null;
+function initGeoMap() {
+  if (geoInitPromise) return geoInitPromise;
+  geoInitPromise = new Promise(resolve => {
+    const el = $("geoMap");
+    if (!el) return resolve(false);
+    if (!window.maplibregl) { geoFallbackList("MapLibre library did not load — check internet"); return resolve(false); }
+    geoSetStatus("Loading interactive geographical map…");
+    try {
+      geoMap = new maplibregl.Map({
+        container: "geoMap",
+        style: geoStyle(geoTheme === "dark" ? "dark" : "light"),
+        center: [80.21, 12.99], zoom: 10.6, attributionControl: true,
+      });
+    } catch (e) { geoFallbackList(e.message); return resolve(false); }
+    geoMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+    geoMap.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+    geoMap.addControl(new maplibregl.FullscreenControl(), "top-right");
+    geoMap.on("load", () => {
+      geoReady = true;
+      geoAddZoneLayers();
+      geoSetStatus(GEO_STANDALONE
+        ? "Demo data (simulated sensors) on a real OpenStreetMap base. Tap a graph node or marker."
+        : "Risk data from SafePaadhai APIs (demo sensors labelled) on a real OpenStreetMap base.");
+      if (geoSelectedId) { updateGeoDataSelectionOnly(); }
+      resolve(true);
+    });
+    geoMap.on("error", e => {
+      if (!geoReady) { geoFallbackList(e?.error?.message || "tile/style error"); resolve(false); }
+    });
+    geoMap.on("click", "geo-points", e => {
+      const id = e.features?.[0]?.properties?.id;
+      if (id) selectLocation(id, { scroll: false });
+    });
+    geoMap.on("click", "geo-clusters", e => {
+      const f = geoMap.queryRenderedFeatures(e.point, { layers: ["geo-clusters"] })[0];
+      const clusterId = f?.properties?.cluster_id;
+      if (clusterId == null) return;
+      geoMap.getSource("geo-zones").getClusterExpansionZoom(clusterId, (err, zoom) => {
+        if (!err) geoMap.easeTo({ center: f.geometry.coordinates, zoom });
+      });
+    });
+    geoMap.on("mouseenter", "geo-points", () => geoMap.getCanvas().style.cursor = "pointer");
+    geoMap.on("mouseleave", "geo-points", () => geoMap.getCanvas().style.cursor = "");
+  });
+  return geoInitPromise;
+}
+
+function geoSetBasemap(name) {
+  if (!geoMap) return;
+  const center = geoMap.getCenter(), zoom = geoMap.getZoom();
+  geoReady = false;
+  geoMap.setStyle(geoStyle(name));
+  geoMap.once("style.load", () => {
+    geoReady = true;
+    geoAddZoneLayers();
+    geoMap.jumpTo({ center, zoom });
+    if (geoRouteLines) geoDrawRouteLines(geoRouteLines.rec, geoRouteLines.alt, false);
+  });
+}
+
+// ---- route comparison (safest vs shortest + OSRM road alternatives) ----
+let geoRouteLines = null;
+function geoLocalCompare(from, to) {
+  const safest = safestRoute(from, to);
+  const shortest = typeof shortestRoute === "function" ? shortestRoute(from, to) : null;
+  if (!safest || !shortest) return null;
+  const summarise = (r, label) => {
+    const scores = r.path.map(id => geoSeg(id).risk_score);
+    return { label, path: r.path, names: r.names || r.path.map(id => geoSeg(id).name),
+      distance_km: r.distance_km, estimated_minutes: Math.round(r.distance_km / 28 * 60),
+      max_risk: Math.max(...scores),
+      avg_risk: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10,
+      high_risk_zones: r.path.filter(id => ["HIGH", "CRITICAL"].includes(geoSeg(id).risk_level))
+        .map(id => ({ id, name: geoSeg(id).name, risk_score: geoSeg(id).risk_score,
+                      risk_level: geoSeg(id).risk_level, hazards: geoSeg(id).hazards || [] })),
+      warnings: r.warning ? [r.warning] : [],
+      waypoints: r.path.map(id => ({ lat: geoSeg(id).lat, lng: geoSeg(id).lng })) };
+  };
+  const rec = summarise(safest, "recommended_lowest_risk");
+  const alt = summarise(shortest, "shortest_distance");
+  rec.google_maps_url = gmapsUrl(rec.waypoints.map((w, i) => ({ ...w, name: rec.names[i] })));
+  alt.google_maps_url = gmapsUrl(alt.waypoints.map((w, i) => ({ ...w, name: alt.names[i] })));
+  return { recommended: rec, alternative: alt, same_route: rec.path.join() === alt.path.join(),
+    disclaimer: "Recommendation is based on available (demo) risk data and is the " +
+      "lowest-risk option we can compute — NOT a guarantee the route is completely safe. " +
+      "Follow official IMD / municipal advisories." };
+}
+async function geoOsrmAlternatives(fromSeg, toSeg) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/` +
+      `${fromSeg.lng},${fromSeg.lat};${toSeg.lng},${toSeg.lat}` +
+      `?overview=false&alternatives=true`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("OSRM " + r.status);
+    const data = await r.json();
+    return (data.routes || []).map((rt, i) => ({
+      label: i === 0 ? "OSRM fastest road route" : `OSRM alternative ${i}`,
+      distance_km: Math.round(rt.distance / 100) / 10,
+      minutes: Math.round(rt.duration / 60) }));
+  } catch (e) { return []; }
+}
+function geoDrawRouteLines(rec, alt, fit = true) {
+  geoRouteLines = { rec, alt };
+  if (!geoMap || !geoReady) return;
+  const line = (route, colour, dash) => ({
+    type: "Feature", properties: { colour, dash: dash ? 1 : 0 },
+    geometry: { type: "LineString",
+      coordinates: (route.waypoints || route.path.map(id => geoSeg(id)))
+        .map(w => [w.lng, w.lat]) } });
+  const data = { type: "FeatureCollection",
+                 features: [line(alt, "#9db8d2", true), line(rec, "#19c2c2", false)] };
+  if (geoMap.getSource("geo-routes")) geoMap.getSource("geo-routes").setData(data);
+  else {
+    geoMap.addSource("geo-routes", { type: "geojson", data });
+    geoMap.addLayer({ id: "geo-routes-line", type: "line", source: "geo-routes",
+      paint: { "line-color": ["get", "colour"], "line-width": 5, "line-opacity": 0.9 } },
+      geoMap.getLayer("geo-points") ? "geo-points" : undefined);
+  }
+  if (fit && rec.waypoints?.length) {
+    const lngs = rec.waypoints.map(w => w.lng), lats = rec.waypoints.map(w => w.lat);
+    geoMap.fitBounds([[Math.min(...lngs), Math.min(...lats)],
+                      [Math.max(...lngs), Math.max(...lats)]],
+                     { padding: 60, duration: 900 });
+  }
+}
+async function loadRouteCompare(from, to) {
+  const box = $("routeCompare");
+  if (!box || !from || !to || from === to) return;
+  box.innerHTML = `<div class="skeleton">Comparing lowest-risk vs shortest route…</div>`;
+  let cmp = null;
+  if (!GEO_STANDALONE) {
+    try { cmp = await api(`/api/routes/compare?from=${from}&to=${to}&${scenarioQuery()}`); }
+    catch (e) { cmp = null; }
+  }
+  if (!cmp) cmp = geoLocalCompare(from, to);
+  if (!cmp) { box.innerHTML = "⚠️ Could not compare routes for this pair."; return; }
+  const osrm = await geoOsrmAlternatives(geoSeg(from), geoSeg(to));
+  const card = (r, title, cls) => `
+    <div class="geo-route-card ${cls}">
+      <b>${title}</b><br>${geoEsc(r.names.join(" → "))}<br>
+      ${r.distance_km} km · ~${r.estimated_minutes} min (estimate) ·
+      max risk <b>${r.max_risk}</b> · avg risk ${r.avg_risk}<br>
+      ${r.high_risk_zones?.length
+        ? `⚠️ High-risk on route: ${r.high_risk_zones.map(h =>
+            `${geoEsc(h.name)} (${h.risk_level} ${h.risk_score})`).join(", ")}<br>` : "No HIGH/CRITICAL zones on this corridor.<br>"}
+      ${(r.warnings || []).map(w => `⚠️ ${geoEsc(w)}<br>`).join("")}
+      ${r.google_maps_url ? `<a class="gmaps-btn" target="_blank" rel="noopener" href="${r.google_maps_url}">Open in Google Maps ↗</a>` : ""}
+    </div>`;
+  box.innerHTML = `<h3>🧭 Route comparison</h3>
+    <div class="geo-route-grid">
+      ${card(cmp.recommended, "🛡️ Recommended — lowest risk", "rec")}
+      ${card(cmp.alternative, "📏 Alternative — shortest distance", "alt")}
+    </div>
+    ${cmp.same_route ? "<div class='why'>Both methods choose the same corridor for this pair.</div>" : ""}
+    ${osrm.length ? `<div class="why">Real-road check (OSRM, start→destination): ${
+      osrm.map(o => `${o.label}: ${o.distance_km} km · ~${o.minutes} min`).join(" · ")}</div>`
+      : "<div class='why'>OSRM road alternatives unavailable right now; corridor comparison above still applies.</div>"}
+    <div class="why">⚠️ ${geoEsc(cmp.disclaimer || "")}</div>`;
+  geoDrawRouteLines(cmp.recommended, cmp.alternative);
+}
+
+// ---- geo controls wiring ----
+function initGeoControls() {
+  const search = $("geoSearch"), sugg = $("geoSuggestions");
+  if (search && sugg) {
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      if (!q) { sugg.innerHTML = ""; sugg.classList.add("hidden"); return; }
+      const hits = segments.filter(s => s.name.toLowerCase().includes(q)).slice(0, 6);
+      sugg.innerHTML = hits.map(s => `<button data-geo-search="${s.id}">
+        <i class="dot" style="background:${COLOUR[s.risk_level]}"></i>
+        ${geoEsc(s.name)} · <b>${Math.round(s.risk_score)}</b> ${s.risk_level}</button>`).join("")
+        || `<div class="why" style="padding:10px">No matching zone. Try “Velachery”.</div>`;
+      sugg.classList.remove("hidden");
+      sugg.querySelectorAll("[data-geo-search]").forEach(b =>
+        b.addEventListener("click", () => {
+          sugg.classList.add("hidden"); search.value = geoSeg(b.dataset.geoSearch).name;
+          selectLocation(b.dataset.geoSearch, { fromGraph: true });
+        }));
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".geo-search-wrap")) sugg.classList.add("hidden");
+    });
+  }
+  $("geoLocateBtn")?.addEventListener("click", () => {
+    if (!navigator.geolocation) { geoSetStatus("Geolocation is not supported on this device/browser.", true); return; }
+    geoSetStatus("Asking for your location permission…");
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      await initGeoMap();
+      if (geoMap && geoReady) {
+        geoMap.flyTo({ center: [lng, lat], zoom: 13, essential: true });
+        if (geoUserMarker) geoUserMarker.remove();
+        geoUserMarker = new maplibregl.Marker({ color: "#1a73e8" })
+          .setLngLat([lng, lat])
+          .setPopup(new maplibregl.Popup().setText("You are here"))
+          .addTo(geoMap);
+      }
+      let near = [];
+      if (!GEO_STANDALONE) {
+        try { near = (await api(`/api/nearby?lat=${lat}&lng=${lng}&radius_km=10`)).nearby || []; }
+        catch (e) { near = []; }
+      }
+      if (!near.length)
+        near = segments.map(s => ({ ...s, distance_km: Math.round(
+            geoHaversine(lat, lng, s.lat, s.lng) * 100) / 100 }))
+          .sort((a, b) => a.distance_km - b.distance_km).slice(0, 5);
+      geoSetStatus("📍 Your location shown. Nearest monitored zones: " +
+        near.slice(0, 3).map(n => `${n.name.split(" (")[0]} (${n.distance_km} km, risk ${Math.round(n.risk_score)})`).join(" · "));
+      if (near[0]) selectLocation(near[0].id, { scroll: false });
+    }, err => geoSetStatus("Location permission denied/unavailable: " + err.message, true),
+    { enableHighAccuracy: true, timeout: 10000 });
+  });
+  $("geoLayerSelect")?.addEventListener("change", e => geoSetBasemap(e.target.value));
+  $("geoThemeBtn")?.addEventListener("click", () => {
+    geoTheme = geoTheme === "dark" ? "light" : "dark";
+    $("geoCard")?.classList.toggle("geo-light", geoTheme === "light");
+    $("geoThemeBtn").textContent = geoTheme === "dark" ? "☀️ Light map" : "🌙 Dark map";
+    const sel = $("geoLayerSelect"); if (sel) sel.value = geoTheme;
+    geoSetBasemap(geoTheme);
+  });
+  document.querySelectorAll("[data-geo-filter]").forEach(cb =>
+    cb.addEventListener("change", () => {
+      if (cb.checked) geoFilters.add(cb.dataset.geoFilter);
+      else geoFilters.delete(cb.dataset.geoFilter);
+      updateGeoData();
+    }));
+  $("geoHeatToggle")?.addEventListener("change", e => {
+    if (geoMap?.getLayer("geo-heat"))
+      geoMap.setLayoutProperty("geo-heat", "visibility", e.target.checked ? "visible" : "none");
+  });
+  $("geoCirclesToggle")?.addEventListener("change", e => {
+    if (geoMap?.getLayer("geo-circles"))
+      geoMap.setLayoutProperty("geo-circles", "visibility", e.target.checked ? "visible" : "none");
+  });
+  $("geoClusterToggle")?.addEventListener("change", e => {
+    geoCluster = e.target.checked;
+    if (geoReady) geoAddZoneLayers();
+  });
+  $("geoCompareBtn")?.addEventListener("click", () =>
+    loadRouteCompare($("from")?.value, $("to")?.value));
+  // Lazy-init when the map section first scrolls into view.
+  const card = $("geoCard");
+  if (card && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(en => en.isIntersecting)) { initGeoMap(); io.disconnect(); }
+    }, { rootMargin: "200px" });
+    io.observe(card);
+  } else initGeoMap();
+}
+initGeoControls();
+
 renderPersonas();
 refresh(); fillSelects(); showDetail("velachery");
+geoSelectedId="velachery"; renderGeoInfo("velachery");
 </script>
 </body>
 </html>

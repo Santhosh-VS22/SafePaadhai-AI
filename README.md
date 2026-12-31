@@ -22,7 +22,7 @@ git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
 cd SafePaadhai-AI
 python3 ml/train_models.py   # train the ML models
 python3 run.py               # http://localhost:8000
-python3 -m unittest discover -s tests -v   # 28 tests
+python3 -m unittest discover -s tests -v   # 42 tests
 ```
 Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 `citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
@@ -43,17 +43,19 @@ Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 ```
 index.html / OPEN-THIS-APP.html   Browser demo (GitHub Pages)
 static/                           Frontend: index.html, app.js, styles.css
-app/                              Backend: server, db, auth, ml, risk engine, routing
+app/                              Backend: server, db, auth, ml, risk engine, routing, geo
 ml/train_models.py                ML training pipeline (+ model.json)
 data/                             Sample sensor data
 docs/                             Report, API docs, architecture, testing, Q&A
 aws/                              Lambda handler, SAM template, architecture notes
 scripts/                          Sensor simulator
-tests/                            28 automated tests
+tests/                            42 automated tests
 ```
 
 ## ✨ Features
-Persona-personalised safety verdicts · Am-I-Safe with Tamil/English voice
+Geographical Risk Intelligence map (MapLibre + OpenStreetMap: graph node →
+real map fly-to, clustered risk markers, heatmap, search, my-location,
+route comparison) · Persona-personalised safety verdicts · Am-I-Safe with Tamil/English voice
 alerts · safest-route planning with risk-reduction proof · nearest safe
 shelter/hospital · SOS with authority-queue boost · citizen hazard reports
 with AI classification · officer acknowledge/resolve workflow · Tamil/English
@@ -92,15 +94,17 @@ the questions people and authorities actually face:
 
 ## V3 — full engineering upgrade
 Backend REST API + SQLite database + authentication/roles + trained ML
-models (risk classifier + hazard text classifier) + 28 automated tests.
-Docs: `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
+models (risk classifier + hazard text classifier) + geographical risk
+intelligence map (MapLibre/OSM, graph→map navigation, route comparison)
++ 42 automated tests.
+Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
 `docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
 `docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
 
 ```bash
 python3 ml/train_models.py   # train ML models (synthetic data, labelled)
 python3 run.py               # full app: http://localhost:8000
-python3 -m unittest discover -s tests -v   # 28 tests
+python3 -m unittest discover -s tests -v   # 42 tests
 ```
 Demo logins: officer@safepaadhai.demo / Officer@123 ·
 citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)
@@ -130,10 +134,14 @@ impact strip; and a one-click **▶ Judge Demo (60 sec)** guided tour.
 Try this demo flow:
 1. Click **🌀 Michaung-like burst** — watch south Chennai turn red.
 2. Click **Velachery** — see the score, the 60-minute depth forecast and *why*.
-3. Find the safest route **Semmancheri → Anna Nagar** — then see the **exact road route** on a real map (OpenStreetMap + OSRM) with turn-by-turn directions, distance/time, and an **Open in Google Maps** button that follows the same safe waypoints.
-4. Report an **open manhole** in Velachery — the risk updates instantly.
-5. Toggle alerts to **தமிழ்** and read the SMS a resident would receive.
-6. Check the **Authority action queue** — where pumps go first, and why.
+3. Click **Velachery** in the network graph — the **Geographical Risk
+   Intelligence** map (MapLibre + OpenStreetMap) flies to real Velachery
+   with clustered colour-coded risk markers, heatmap/risk-zone layers,
+   search, my-location, nearby hotspots, history and precautions.
+4. Find the safest route **Semmancheri → Anna Nagar** — then see the **exact road route** on a real map (OpenStreetMap + OSRM) with turn-by-turn directions, distance/time, and an **Open in Google Maps** button that follows the same safe waypoints.
+5. Report an **open manhole** in Velachery — the risk updates instantly.
+6. Toggle alerts to **தமிழ்** and read the SMS a resident would receive.
+7. Check the **Authority action queue** — where pumps go first, and why.
 
 Run tests:
 
@@ -148,6 +156,7 @@ python3 scripts/simulate_sensors.py --burst
 |---|---|
 | `app/risk_engine.py` | Explainable 0–100 flood-risk scoring + depth forecast + action queue |
 | `app/routing.py` | Risk-weighted Dijkstra safe routing (refuses to fake a safe route) |
+| `app/geo.py` | Geographical risk intelligence: locations, nearby, GeoJSON zones, history, route comparison, live-data status |
 | `app/alerts.py` | Tamil/English alert templates for SMS, IVR, push |
 | `app/data.py` | 17 Chennai demo zones + road graph (simulated sensors) |
 | `app/server.py` | Zero-dependency API + dashboard server |
