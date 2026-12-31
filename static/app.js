@@ -216,7 +216,7 @@ $("routeForm").addEventListener("submit", async (e) => {
   try {
     const q = scenarioQuery();
     const { route } = await api(`/api/route?from=${$("from").value}&to=${$("to").value}&${q}`);
-    routePath = route.path; drawMap();
+    routePath = route.path; drawMap(); showExactRoute(route.path);
     $("routeOut").innerHTML =
       `<b>${route.names.join(" → ")}</b><br>${route.distance_km} km · highest risk on route: <b>${route.max_risk_on_route}</b>` +
       (route.warning ? `<br>⚠️ ${route.warning}` : `<br>✅ Route avoids critical flooded segments.`);
@@ -238,7 +238,7 @@ $("safePointBtn").addEventListener("click", async () => {
       const score = routeRisk + route.distance_km * 1.5;
       if (!best || score < best.score) best = { ...sp, route, score, routeRisk };
     }
-    routePath = best.route.path; drawMap();
+    routePath = best.route.path; drawMap(); showExactRoute(best.route.path);
     $("safePointOut").innerHTML =
       `🏫 <b>${best.name}</b> (${best.type}, ${best.capacity}) in ${byId[best.zone_id].name}<br>` +
       `Route: ${best.route.names.join(" → ")}<br>${best.route.distance_km} km · highest risk after leaving your zone: <b>${best.routeRisk}</b>` +
@@ -445,3 +445,73 @@ $("demoBtn").addEventListener("click", async () => {
   if (segments.length) { fillSelects(); showDetail("velachery"); }
   loadModel();
 })();
+
+// ---- Exact road route, Google-Maps style ----
+// SafePaadhai picks the safest zones; then the real road geometry and
+// turn-by-turn steps through those safe waypoints come from OSRM/OpenStreetMap.
+// If that service is unreachable, we still give a Google Maps link that
+// follows the same safe waypoints.
+let exactMap = null, exactLayer = null;
+function gmapsUrl(pts){
+  const o = pts[0], d = pts[pts.length-1];
+  const wp = pts.slice(1,-1).map(p=>p.lat+","+p.lng).join("|");
+  return "https://www.google.com/maps/dir/?api=1&origin="+o.lat+","+o.lng+
+         "&destination="+d.lat+","+d.lng+(wp?"&waypoints="+encodeURIComponent(wp):"")+
+         "&travelmode=driving";
+}
+function stepText(st){
+  const m = st.maneuver||{}, road = st.name ? " on "+st.name : "";
+  const mod = m.modifier ? m.modifier.replace(/-/g," ") : "";
+  let verb = {depart:"Start",arrive:"Arrive at destination",turn:"Turn "+mod,
+    "new name":"Continue"+road,continue:"Continue"+road,merge:"Merge "+mod,
+    "on ramp":"Take the ramp "+mod,"off ramp":"Take the exit "+mod,
+    fork:"Keep "+mod,"end of road":"At the end of the road, turn "+mod,
+    roundabout:"At the roundabout, take exit "+(m.exit||""),"rotary":"At the roundabout, take exit "+(m.exit||"")}[m.type] || ("Continue"+road);
+  if((m.type==="turn"||m.type==="end of road") && road) verb += road;
+  const km = st.distance>=1000 ? (st.distance/1000).toFixed(1)+" km" : Math.round(st.distance)+" m";
+  return verb + ' <span class="dist">· '+km+"</span>";
+}
+async function showExactRoute(pathIds){
+  const box = document.getElementById("exactRoute");
+  if(!box) return;
+  const pts = pathIds.map(id=>byId[id]).filter(p=>p && p.lat && p.lng);
+  if(pts.length<2){ box.innerHTML=""; return; }
+  const g = gmapsUrl(pts);
+  box.innerHTML = '<div class="exact-head"><b>🗺️ Exact road route</b>'+
+    '<a class="gmaps-btn" target="_blank" rel="noopener" href="'+g+'">Open in Google Maps ↗</a></div>'+
+    '<div id="exactMap"></div><div id="exactSteps" class="output">Loading exact roads…</div>';
+  const coords = pts.map(p=>p.lng+","+p.lat).join(";");
+  try{
+    const r = await fetch("https://router.project-osrm.org/route/v1/driving/"+coords+
+      "?overview=full&geometries=geojson&steps=true");
+    if(!r.ok) throw new Error("routing service "+r.status);
+    const data = await r.json();
+    const route = data.routes && data.routes[0];
+    if(!route) throw new Error("no road route");
+    const line = route.geometry.coordinates.map(c=>[c[1],c[0]]);
+    if(window.L){
+      if(exactMap){ exactMap.remove(); exactMap=null; }
+      exactMap = L.map("exactMap");
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {attribution:"© OpenStreetMap contributors", maxZoom:19}).addTo(exactMap);
+      exactLayer = L.polyline(line,{color:"#1a73e8",weight:6,opacity:.9}).addTo(exactMap);
+      pts.forEach((p,i)=>{
+        const label = i===0 ? "🟢 Start: "+p.name : i===pts.length-1 ? "🔴 Destination: "+p.name : "🛡️ Safe waypoint: "+p.name;
+        L.circleMarker([p.lat,p.lng],{radius:i===0||i===pts.length-1?9:6,
+          color:"#fff",weight:2,fillColor:i===0?"#22c55e":i===pts.length-1?"#ef4444":"#f59e0b",fillOpacity:1})
+          .addTo(exactMap).bindPopup(label);
+      });
+      exactMap.fitBounds(exactLayer.getBounds(),{padding:[24,24]});
+    }
+    const steps = [];
+    (route.legs||[]).forEach(leg=>(leg.steps||[]).forEach(st=>steps.push(st)));
+    document.getElementById("exactSteps").innerHTML =
+      "<b>"+(route.distance/1000).toFixed(1)+" km · about "+Math.round(route.duration/60)+
+      " min by road</b> (exact roads through SafePaadhai's safe waypoints)"+
+      '<ol class="steps">'+steps.map(st=>"<li>"+stepText(st)+"</li>").join("")+"</ol>";
+  }catch(err){
+    document.getElementById("exactSteps").innerHTML =
+      "⚠️ Exact-road service unreachable right now. Use <b>Open in Google Maps</b> above — "+
+      "it follows the same safe waypoints: <b>"+pts.map(p=>p.name).join(" → ")+"</b>.";
+  }
+}

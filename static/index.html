@@ -6,6 +6,8 @@
 <title>SafePaadhai AI — Monsoon Safety OS for Everyone</title>
 <meta name="description" content="Hyperlocal flood intelligence: persona-personalised safety verdicts, safe routes, SOS and authority action queue for Chennai.">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 <a class="skip" href="#dashboard">Skip to dashboard</a>
@@ -93,6 +95,7 @@
         <button type="submit" class="primary" id="routeBtn">Find safe route</button>
       </form>
       <div id="routeOut" class="output">Risk-weighted routing avoids flooded streets, underpasses and reported hazards.</div>
+      <div id="exactRoute"></div>
     </section>
 
     <section class="card" id="queueCard">
