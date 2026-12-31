@@ -1,0 +1,451 @@
+"""SafePaadhai AI V3 backend — REST API + dashboard server.
+
+Stack: Python standard library only (http.server + sqlite3).
+Why: zero-install reliability for a hackathon demo; the API contract
+(docs/API.md) is what matters and maps cleanly to FastAPI/Lambda later.
+
+Security: PBKDF2 passwords, hashed session tokens, parameterised SQL,
+central validation, payload cap, per-IP rate limiting, security headers,
+secrets only from environment variables.
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import time
+from collections import defaultdict, deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .alerts import alerts_for
+from .auth import create_session, hash_password, revoke_session, user_for_token, verify_password
+from .data import SEGMENTS
+from .db import audit, connect, init_db
+from .ml import classify_hazard_text, model_card, predict_impassable, rewrite_alert_with_llm
+from .risk_engine import action_queue, assess_all
+from .routing import safest_route
+from .validation import (HAZARDS, PERSONAS, SOS_NEEDS, STATUSES, ValidationError,
+                         number, optional_str, require_choice, require_email,
+                         require_password, require_str, scenario_from_query)
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = ROOT / "static"
+ZONE_IDS = {s["id"] for s in SEGMENTS}
+MAX_BODY = 64 * 1024
+RATE_LIMIT, RATE_WINDOW = 180, 60  # requests per IP per minute
+_hits: dict[str, deque] = defaultdict(deque)
+
+PERSONA_LIMITS = {"student": 30, "elderly": 10, "parent": 15,
+                  "delivery": 20, "ambulance": 35, "officer": 999}
+
+
+def db_hazards(conn) -> dict[str, list[str]]:
+    hazards: dict[str, list[str]] = defaultdict(list)
+    for row in conn.execute(
+            "SELECT zone_id,hazard FROM reports WHERE status!='resolved'"):
+        if row["hazard"] not in hazards[row["zone_id"]]:
+            hazards[row["zone_id"]].append(row["hazard"])
+    return dict(hazards)
+
+
+def sos_zones(conn) -> set[str]:
+    return {r["zone_id"] for r in conn.execute(
+        "SELECT DISTINCT zone_id FROM sos WHERE status!='resolved'")}
+
+
+def enriched_segments(conn, scenario) -> list[dict]:
+    segments = assess_all(scenario, db_hazards(conn))
+    sos = sos_zones(conn)
+    for seg in segments:
+        seg["ml"] = predict_impassable(seg, scenario)
+        seg["sos_active"] = seg["id"] in sos
+        if seg["sos_active"]:
+            seg["priority_score"] = round(seg["priority_score"] + 15, 1)
+    return segments
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str, field: str | None = None):
+        self.status, self.code, self.message, self.field = status, code, message, field
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "SafePaadhai/3.0"
+
+    def log_message(self, *args):
+        pass
+
+    # ------------------------------------------------------------ helpers
+    def _send_json(self, payload, status=200):
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _security_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                         "script-src 'self' 'unsafe-inline'; img-src 'self' data:")
+
+    def _error(self, err: ApiError):
+        self._send_json({"ok": False, "error": {"code": err.code,
+                                                "message": err.message,
+                                                "field": err.field}}, err.status)
+
+    def _rate_limited(self) -> bool:
+        now = time.time()
+        bucket = _hits[self.client_address[0]]
+        while bucket and bucket[0] < now - RATE_WINDOW:
+            bucket.popleft()
+        bucket.append(now)
+        return len(bucket) > RATE_LIMIT
+
+    def _body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            raise ApiError(413, "payload_too_large", "Request body exceeds 64 KB")
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            payload = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            raise ApiError(400, "invalid_json", "Request body is not valid JSON")
+        if not isinstance(payload, dict):
+            raise ApiError(400, "invalid_body", "Request body must be a JSON object")
+        return payload
+
+    def _user(self, conn):
+        auth = self.headers.get("Authorization", "")
+        token = auth[7:] if auth.startswith("Bearer ") else None
+        return user_for_token(conn, token), token
+
+    def _require_role(self, conn, roles: set):
+        user, _ = self._user(conn)
+        if not user:
+            raise ApiError(401, "unauthenticated", "Login required")
+        if user["role"] not in roles:
+            raise ApiError(403, "forbidden", f"Requires role: {', '.join(sorted(roles))}")
+        return user
+
+    def _zone(self, payload) -> str:
+        zone_id = require_str(payload, "segment_id", 2, 60) \
+            if "segment_id" in payload else require_str(payload, "zone_id", 2, 60)
+        if zone_id not in ZONE_IDS:
+            raise ValidationError("zone_id", f"unknown zone: {zone_id}")
+        return zone_id
+
+    # ------------------------------------------------------------ routing
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_PATCH(self):
+        self._dispatch("PATCH")
+
+    def _dispatch(self, method: str):
+        if self._rate_limited():
+            return self._error(ApiError(429, "rate_limited", "Too many requests, slow down"))
+        parsed = urlparse(self.path)
+        query = parse_qs(parsed.query)
+        try:
+            with connect() as conn:
+                if parsed.path.startswith("/api/"):
+                    self._api(method, parsed.path, query, conn)
+                elif method == "GET":
+                    self._static(parsed.path)
+                else:
+                    raise ApiError(404, "not_found", "Route not found")
+        except ValidationError as exc:
+            self._error(ApiError(400, "validation_error", exc.message, exc.field))
+        except ApiError as exc:
+            self._error(exc)
+        except BrokenPipeError:
+            pass
+        except Exception as exc:  # never leak stack traces to clients
+            self._error(ApiError(500, "internal_error", f"Unexpected error: {type(exc).__name__}"))
+
+    def _static(self, path: str):
+        name = "index.html" if path in ("/", "") else path.lstrip("/")
+        target = (STATIC / name).resolve()
+        if STATIC.resolve() not in target.parents or not target.is_file():
+            raise ApiError(404, "not_found", "File not found")
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type",
+                         mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    # ------------------------------------------------------------ API
+    def _api(self, method, path, query, conn):
+        scenario = scenario_from_query(query)
+
+        if method == "GET" and path == "/api/health":
+            db_ok = conn.execute("SELECT 1").fetchone() is not None
+            return self._send_json({"ok": True, "service": "SafePaadhai AI", "version": "3.0.0",
+                                    "database": "sqlite-ok" if db_ok else "error",
+                                    "ml_model": model_card().get("available", False),
+                                    "mode": "live-backend; sensor data simulated"})
+        if method == "GET" and path == "/api/openapi.json":
+            return self._send_json(OPENAPI)
+        if method == "GET" and path == "/api/model":
+            return self._send_json({"ok": True, "model_card": model_card()})
+        if method == "GET" and path == "/api/segments":
+            return self._send_json({"ok": True, "scenario": scenario,
+                                    "segments": enriched_segments(conn, scenario)})
+        m = re.match(r"^/api/segments/([a-z0-9-]+)$", path)
+        if method == "GET" and m:
+            seg = next((s for s in enriched_segments(conn, scenario)
+                        if s["id"] == m.group(1)), None)
+            if not seg:
+                raise ApiError(404, "not_found", "Zone not found")
+            persona = query.get("persona", ["student"])[0]
+            if persona not in PERSONAS:
+                raise ValidationError("persona", "unknown persona")
+            limit = PERSONA_LIMITS[persona]
+            depth = seg["forecast"]["60_min_cm"]
+            seg["persona_verdict"] = {
+                "persona": persona, "safe_limit_cm": limit,
+                "verdict": "ACT" if persona == "officer" else
+                           "SAFE" if depth <= limit * 0.6 else
+                           "CAUTION" if depth <= limit else "DO_NOT_GO"}
+            return self._send_json({"ok": True, "segment": seg})
+        if method == "GET" and path == "/api/action-queue":
+            queue = action_queue(scenario, db_hazards(conn))
+            sos = sos_zones(conn)
+            for item in queue:
+                item["sos_active"] = item["segment_id"] in sos
+                if item["sos_active"]:
+                    item["priority_score"] = round(item["priority_score"] + 15, 1)
+            queue.sort(key=lambda q: -q["priority_score"])
+            for i, item in enumerate(queue, 1):
+                item["rank"] = i
+            return self._send_json({"ok": True, "queue": queue})
+        if method == "GET" and path == "/api/alerts":
+            lang = query.get("lang", ["en"])[0]
+            if lang not in ("en", "ta"):
+                raise ValidationError("lang", "lang must be en or ta")
+            alerts = alerts_for(enriched_segments(conn, scenario), lang=lang)
+            if query.get("polish", ["0"])[0] == "1" and alerts:
+                alerts[0] = {**alerts[0], **{"polished": rewrite_alert_with_llm(alerts[0]["message"])}}
+            return self._send_json({"ok": True, "alerts": alerts})
+        if method == "GET" and path == "/api/route":
+            start = query.get("from", ["semmancheri"])[0]
+            goal = query.get("to", ["anna-nagar"])[0]
+            result = safest_route(start, goal, scenario, db_hazards(conn))
+            if not result.get("ok"):
+                raise ApiError(400, "route_error", result.get("error", "No route"))
+            return self._send_json({"ok": True, "route": result})
+        if method == "GET" and path == "/api/safe-points":
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM safe_points ORDER BY name")]
+            return self._send_json({"ok": True, "safe_points": rows})
+        if method == "GET" and path == "/api/reports":
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM reports ORDER BY created_at DESC LIMIT 100")]
+            return self._send_json({"ok": True, "reports": rows})
+        if method == "GET" and path == "/api/sos":
+            self._require_role(conn, {"officer", "admin"})
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM sos ORDER BY created_at DESC LIMIT 100")]
+            return self._send_json({"ok": True, "sos": rows})
+        if method == "GET" and path == "/api/auth/me":
+            user, _ = self._user(conn)
+            if not user:
+                raise ApiError(401, "unauthenticated", "Login required")
+            return self._send_json({"ok": True, "user": user})
+
+        # ---------------- writes ----------------
+        if method == "POST" and path == "/api/auth/register":
+            payload = self._body()
+            name = require_str(payload, "name", 2, 80)
+            email = require_email(payload)
+            password = require_password(payload)
+            persona = require_choice(payload, "persona", PERSONAS, default="student")
+            if conn.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+                raise ApiError(409, "email_taken", "An account with this email exists", "email")
+            cur = conn.execute(
+                "INSERT INTO users (name,email,password_hash,role,persona) VALUES (?,?,?,'citizen',?)",
+                (name, email, hash_password(password), persona))
+            conn.commit()
+            token = create_session(conn, cur.lastrowid)
+            return self._send_json({"ok": True, "token": token, "user": {
+                "id": cur.lastrowid, "name": name, "email": email,
+                "role": "citizen", "persona": persona}}, 201)
+        if method == "POST" and path == "/api/auth/login":
+            payload = self._body()
+            email = require_email(payload)
+            password = payload.get("password")
+            if not isinstance(password, str):
+                raise ValidationError("password", "password is required")
+            row = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+            # Same error either way: do not reveal which emails exist.
+            if not row or not verify_password(password, row["password_hash"]):
+                raise ApiError(401, "invalid_credentials", "Email or password is incorrect")
+            token = create_session(conn, row["id"])
+            return self._send_json({"ok": True, "token": token, "user": {
+                k: row[k] for k in ("id", "name", "email", "role", "persona")}})
+        if method == "POST" and path == "/api/auth/logout":
+            _, token = self._user(conn)
+            revoke_session(conn, token)
+            return self._send_json({"ok": True, "message": "Logged out"})
+
+        if method == "POST" and path == "/api/classify":
+            payload = self._body()
+            text = require_str(payload, "text", 3, 500)
+            return self._send_json({"ok": True, "classification": classify_hazard_text(text)})
+
+        if method == "POST" and path in ("/api/reports", "/api/report"):
+            payload = self._body()
+            zone_id = self._zone(payload)
+            description = optional_str(payload, "description", 1000)
+            ai = classify_hazard_text(description) if description else {"hazard": None}
+            hazard = payload.get("hazard") or ai.get("hazard")
+            if hazard not in HAZARDS:
+                raise ValidationError(
+                    "hazard", "choose a hazard or describe it so AI can classify it")
+            user, _ = self._user(conn)
+            cur = conn.execute(
+                """INSERT INTO reports (zone_id,hazard,description,ai_hazard,ai_confidence,reporter_id)
+                   VALUES (?,?,?,?,?,?)""",
+                (zone_id, hazard, description, ai.get("hazard"),
+                 ai.get("confidence"), user["id"] if user else None))
+            audit(conn, user["id"] if user else None, "create", "report", cur.lastrowid, hazard)
+            conn.commit()
+            return self._send_json({"ok": True, "report_id": cur.lastrowid,
+                                    "hazard": hazard, "ai_classification": ai,
+                                    "message": "Report saved. Risk score updated for everyone."}, 201)
+
+        if method == "POST" and path == "/api/sos":
+            payload = self._body()
+            zone_id = self._zone(payload)
+            need = require_choice(payload, "need", SOS_NEEDS)
+            persona = require_choice(payload, "persona", PERSONAS, default="student")
+            seg = next(s for s in enriched_segments(conn, scenario) if s["id"] == zone_id)
+            message = (f"SOS — {need} at {seg['name']}. Flood risk {seg['risk_score']} "
+                       f"({seg['risk_level']}), water may reach "
+                       f"{seg['forecast']['60_min_cm']} cm in 60 min. Persona: {persona}.")
+            user, _ = self._user(conn)
+            cur = conn.execute(
+                "INSERT INTO sos (zone_id,need,persona,message,reporter_id) VALUES (?,?,?,?,?)",
+                (zone_id, need, persona, message, user["id"] if user else None))
+            audit(conn, user["id"] if user else None, "create", "sos", cur.lastrowid, need)
+            conn.commit()
+            return self._send_json({"ok": True, "sos_id": cur.lastrowid,
+                                    "message": message}, 201)
+
+        if method == "POST" and path == "/api/feedback":
+            payload = self._body()
+            rating = int(number(payload, "rating", 1, 5))
+            message = require_str(payload, "message", 3, 1000)
+            name = optional_str(payload, "name", 80, "anonymous") or "anonymous"
+            cur = conn.execute("INSERT INTO feedback (name,rating,message) VALUES (?,?,?)",
+                               (name, rating, message))
+            conn.commit()
+            return self._send_json({"ok": True, "feedback_id": cur.lastrowid,
+                                    "message": "Thanks for the feedback."}, 201)
+
+        if method == "POST" and path == "/api/sensors/ingest":
+            expected = os.environ.get("SAFEPAADHAI_DEVICE_KEY", "demo-device-key-change-me")
+            if self.headers.get("X-Device-Key") != expected:
+                raise ApiError(401, "bad_device_key", "Valid X-Device-Key header required")
+            payload = self._body()
+            zone_id = self._zone(payload)
+            rainfall = number(payload, "rainfall_mm_hr", 0, 300)
+            depth = number(payload, "water_depth_cm", 0, 300)
+            blockage = number(payload, "blockage", 0, 1)
+            battery = payload.get("battery_pct")
+            if battery is not None:
+                battery = int(number(payload, "battery_pct", 0, 100))
+            source = optional_str(payload, "source", 60, "iot-sensor")
+            cur = conn.execute(
+                """INSERT INTO sensor_readings
+                   (zone_id,rainfall_mm_hr,water_depth_cm,blockage,battery_pct,source)
+                   VALUES (?,?,?,?,?,?)""",
+                (zone_id, rainfall, depth, blockage, battery, source))
+            conn.execute("UPDATE zones SET water_depth_cm=?, blockage=? WHERE id=?",
+                         (depth, blockage, zone_id))
+            conn.commit()
+            return self._send_json({"ok": True, "reading_id": cur.lastrowid}, 201)
+
+        if method == "POST" and path == "/api/predict":
+            payload = self._body()
+            zone_id = self._zone(payload)
+            seg = next(s for s in enriched_segments(conn, scenario) if s["id"] == zone_id)
+            return self._send_json({"ok": True, "zone_id": zone_id,
+                                    "explainable_risk_score": seg["risk_score"],
+                                    "risk_level": seg["risk_level"],
+                                    "top_factors": seg["top_factors"],
+                                    "ml": seg["ml"]})
+
+        m = re.match(r"^/api/(reports|sos)/(\d+)$", path)
+        if method == "PATCH" and m:
+            user = self._require_role(conn, {"officer", "admin"})
+            payload = self._body()
+            status = require_choice(payload, "status", STATUSES)
+            table = m.group(1)
+            cur = conn.execute(
+                f"UPDATE {table} SET status=?, updated_at=datetime('now') WHERE id=?",
+                (status, int(m.group(2))))
+            if cur.rowcount == 0:
+                raise ApiError(404, "not_found", f"{table[:-1]} not found")
+            audit(conn, user["id"], f"status:{status}", table, int(m.group(2)))
+            conn.commit()
+            return self._send_json({"ok": True, "id": int(m.group(2)), "status": status})
+
+        raise ApiError(404, "not_found", f"No route for {method} {path}")
+
+
+OPENAPI = {
+    "openapi": "3.0.0",
+    "info": {"title": "SafePaadhai AI API", "version": "3.0.0",
+             "description": "Hyperlocal flood intelligence. See docs/API.md."},
+    "paths": {
+        "/api/health": {"get": {"summary": "Health + DB + ML status"}},
+        "/api/segments": {"get": {"summary": "All zones with explainable + ML risk"}},
+        "/api/segments/{id}": {"get": {"summary": "One zone + persona verdict"}},
+        "/api/route": {"get": {"summary": "Safest route (from,to,scenario params)"}},
+        "/api/action-queue": {"get": {"summary": "Authority priority queue"}},
+        "/api/alerts": {"get": {"summary": "Tamil/English alerts (lang=en|ta)"}},
+        "/api/safe-points": {"get": {"summary": "Shelters and hospitals"}},
+        "/api/auth/register": {"post": {"summary": "Create citizen account"}},
+        "/api/auth/login": {"post": {"summary": "Login, returns bearer token"}},
+        "/api/reports": {"get": {"summary": "List reports"},
+                         "post": {"summary": "Create report (AI classifies description)"}},
+        "/api/classify": {"post": {"summary": "AI hazard classification of free text"}},
+        "/api/sos": {"post": {"summary": "Create SOS"},
+                     "get": {"summary": "List SOS (officer only)"}},
+        "/api/predict": {"post": {"summary": "Explainable + ML risk for a zone"}},
+        "/api/sensors/ingest": {"post": {"summary": "IoT sensor ingest (X-Device-Key)"}},
+        "/api/feedback": {"post": {"summary": "Submit feedback"}},
+        "/api/model": {"get": {"summary": "ML model card and metrics"}},
+    },
+}
+
+
+def main(port: int = 8000):
+    init_db()
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print(f"SafePaadhai AI V3 running at http://localhost:{port}  (Ctrl+C to stop)")
+    print("Demo logins: officer@safepaadhai.demo / Officer@123 · "
+          "citizen@safepaadhai.demo / Citizen@123")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()
