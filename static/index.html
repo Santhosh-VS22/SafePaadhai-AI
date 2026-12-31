@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </head>
 <body>
 <a class="skip" href="#dashboard">Skip to dashboard</a>
@@ -25,7 +27,7 @@
 </header>
 
 <nav class="mainnav" aria-label="Main">
-  <a href="#dashboard">Dashboard</a><a href="#routeCard">Safe route</a>
+  <a href="#dashboard">Dashboard</a><a href="#geoCard">🗺️ Geo risk map</a><a href="#routeCard">Safe route</a>
   <a href="#queueCard">Action queue</a><a href="#reportCard">Report hazard</a>
   <a href="#modelCard">AI model</a><a href="#feedbackCard">Feedback</a>
 </nav>
@@ -157,6 +159,64 @@
     </section>
   </aside>
 </main>
+
+<section class="card geo-card" id="geoCard" aria-label="Geographical risk intelligence map">
+  <div class="geo-head">
+    <div>
+      <h2>🗺️ Geographical Risk Intelligence</h2>
+      <p class="hint">Click any node in the network graph above — this real map flies to that
+      place (actual latitude/longitude), highlights it, and shows nearby risk, reports,
+      precautions and history. Demo sensor data is labelled; the map, coordinates and
+      road routing are real.</p>
+    </div>
+    <div class="row">
+      <label class="sr" for="geoLayerSelect">Map layer</label>
+      <select id="geoLayerSelect">
+        <option value="dark">🌙 Dark (CARTO)</option>
+        <option value="streets">🗺️ Streets (OpenStreetMap)</option>
+        <option value="light">☀️ Light (CARTO)</option>
+        <option value="satellite">🛰️ Satellite (Esri)</option>
+      </select>
+      <button id="geoThemeBtn" type="button">☀️ Light map</button>
+      <button id="geoLocateBtn" type="button">📍 My location</button>
+      <button id="geoCompareBtn" type="button" class="primary">🧭 Compare routes</button>
+    </div>
+  </div>
+  <div class="geo-layout">
+    <div class="geo-map-wrap" id="geoMapWrap">
+      <div class="geo-search-wrap">
+        <label class="sr" for="geoSearch">Search locations</label>
+        <input id="geoSearch" type="text" placeholder="🔎 Search locations — try Velachery"
+               autocomplete="off">
+        <div id="geoSuggestions" class="geo-suggestions hidden"></div>
+      </div>
+      <div id="geoMap" role="application" aria-label="Interactive geographical flood risk map"></div>
+      <div class="geo-legend" aria-label="Risk legend">
+        <b>Risk</b>
+        <span><i class="dot crit"></i>Critical ≥75</span>
+        <span><i class="dot high"></i>High 55–74</span>
+        <span><i class="dot mod"></i>Moderate 35–54</span>
+        <span><i class="dot low"></i>Low &lt;35</span>
+      </div>
+    </div>
+    <aside class="geo-sidebar">
+      <div class="geo-filters" aria-label="Risk filters and layers">
+        <b>Show:</b>
+        <label><input type="checkbox" data-geo-filter="CRITICAL" checked> 🔴 Critical</label>
+        <label><input type="checkbox" data-geo-filter="HIGH" checked> 🟠 High</label>
+        <label><input type="checkbox" data-geo-filter="MODERATE" checked> 🟡 Moderate</label>
+        <label><input type="checkbox" data-geo-filter="LOW" checked> 🟢 Low</label>
+        <label><input type="checkbox" id="geoHeatToggle"> 🔥 Heatmap</label>
+        <label><input type="checkbox" id="geoCirclesToggle" checked> ⭕ Risk zones</label>
+        <label><input type="checkbox" id="geoClusterToggle" checked> 🧩 Clustering</label>
+      </div>
+      <div id="geoStatus" class="output" role="status">Map loads when you scroll here, or tap a graph node.</div>
+      <div id="geoInfo" class="detail">Select a location in the graph, search, or tap a marker.</div>
+    </aside>
+  </div>
+  <div id="routeCompare" class="output"></div>
+</section>
+
 
 <footer>Demo uses simulated sensors, clearly labelled. ML models are trained on documented
 synthetic/authored data — see the model card. Production: AWS IoT Core · Lambda · DynamoDB ·
