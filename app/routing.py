@@ -78,8 +78,14 @@ def safest_route(start: str, goal: str, scenario: dict,
     if start not in by_id or goal not in by_id:
         return {"ok": False, "error": "Unknown start or destination"}
     if start == goal:
-        return {"ok": True, "path": [start], "names": [by_id[start]["name"]],
-                "distance_km": 0.0, "max_risk_on_route": by_id[start]["risk_score"],
+        seg = by_id[start]
+        return {"ok": True, "path": [start], "names": [seg["name"]],
+                "distance_km": 0.0, "max_risk_on_route": seg["risk_score"],
+                "segments": [{"id": start, "name": seg["name"], "lat": seg["lat"],
+                              "lng": seg["lng"], "risk_score": seg["risk_score"],
+                              "risk_level": seg["risk_level"]}],
+                "waypoints": [{"lat": seg["lat"], "lng": seg["lng"]}],
+                "google_maps_url": _gmaps_url([seg, seg]),
                 "warning": None}
 
     found = _dijkstra(_graph(assessed, allow_critical=False), start, goal)
@@ -106,4 +112,41 @@ def safest_route(start: str, goal: str, scenario: dict,
         "waypoints": [{"lat": by_id[p]["lat"], "lng": by_id[p]["lng"]} for p in path],
         "google_maps_url": _gmaps_url([by_id[p] for p in path]),
         "warning": warning,
+    }
+
+
+def shortest_route(start: str, goal: str, scenario: dict,
+                   extra_hazards: dict | None = None) -> dict:
+    """Shortest-by-distance route (the naive baseline).
+
+    Used only for honest comparison against the risk-weighted route:
+    it shows exactly how much peak risk the safest route avoids.
+    """
+    assessed = assess_all(scenario, extra_hazards)
+    by_id = {s["id"]: s for s in assessed}
+    if start not in by_id or goal not in by_id:
+        return {"ok": False, "error": "Unknown start or destination"}
+    if start == goal:
+        return safest_route(start, goal, scenario, extra_hazards)
+    graph: dict[str, list] = {s["id"]: [] for s in assessed}
+    for a, b, distance_km, _road_type in EDGES:
+        graph[a].append((b, distance_km, distance_km))
+        graph[b].append((a, distance_km, distance_km))
+    found = _dijkstra(graph, start, goal)
+    if found is None:
+        return {"ok": False, "error": "No route found"}
+    path, distance_km, _cost = found
+    return {
+        "ok": True,
+        "path": path,
+        "names": [by_id[p]["name"] for p in path],
+        "distance_km": distance_km,
+        "max_risk_on_route": max(by_id[p]["risk_score"] for p in path),
+        "segments": [{"id": p, "name": by_id[p]["name"],
+                      "lat": by_id[p]["lat"], "lng": by_id[p]["lng"],
+                      "risk_score": by_id[p]["risk_score"],
+                      "risk_level": by_id[p]["risk_level"]} for p in path],
+        "waypoints": [{"lat": by_id[p]["lat"], "lng": by_id[p]["lng"]} for p in path],
+        "google_maps_url": _gmaps_url([by_id[p] for p in path]),
+        "warning": None,
     }

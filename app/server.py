@@ -26,6 +26,9 @@ from .data import SEGMENTS
 from .db import audit, connect, init_db
 from .ml import classify_hazard_text, model_card, predict_impassable, rewrite_alert_with_llm
 from .risk_engine import action_queue, assess_all
+from .geo import (compare_routes, history_for, live_data_status,
+                  location_detail, location_payload, nearby_locations,
+                  risk_zones_geojson, utc_now_iso)
 from .routing import safest_route
 from .validation import (HAZARDS, PERSONAS, SOS_NEEDS, STATUSES, ValidationError,
                          number, optional_str, require_choice, require_email,
@@ -93,8 +96,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "script-src 'self' 'unsafe-inline'; img-src 'self' data:")
+                         "default-src 'self'; "
+                         "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+                         "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                         "img-src 'self' data: blob: https://*.tile.openstreetmap.org "
+                         "https://*.basemaps.cartocdn.com https://server.arcgisonline.com; "
+                         "connect-src 'self' https://router.project-osrm.org "
+                         "https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com "
+                         "https://server.arcgisonline.com; "
+                         "worker-src 'self' blob:; child-src 'self' blob:")
 
     def _error(self, err: ApiError):
         self._send_json({"ok": False, "error": {"code": err.code,
@@ -141,6 +151,20 @@ class Handler(BaseHTTPRequestHandler):
         if zone_id not in ZONE_IDS:
             raise ValidationError("zone_id", f"unknown zone: {zone_id}")
         return zone_id
+
+    def _query_float(self, query, field, low, high, default=None):
+        raw = query.get(field, [None])[0]
+        if raw is None:
+            if default is not None:
+                return default
+            raise ValidationError(field, f"{field} query parameter is required")
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            raise ValidationError(field, f"{field} must be a number")
+        if not (low <= value <= high):
+            raise ValidationError(field, f"{field} must be between {low} and {high}")
+        return value
 
     # ------------------------------------------------------------ routing
     def do_GET(self):
@@ -248,6 +272,67 @@ class Handler(BaseHTTPRequestHandler):
             if not result.get("ok"):
                 raise ApiError(400, "route_error", result.get("error", "No route"))
             return self._send_json({"ok": True, "route": result})
+
+        # ---------------- geographical risk intelligence ----------------
+        if method == "GET" and path == "/api/locations":
+            now = utc_now_iso()
+            locations = [location_payload(seg, now)
+                         for seg in enriched_segments(conn, scenario)]
+            return self._send_json({"ok": True, "count": len(locations),
+                                    "locations": locations,
+                                    "last_updated": now,
+                                    "data_source": locations[0]["data_source"] if locations else None})
+        m = re.match(r"^/api/locations/([a-z0-9-]+)$", path)
+        if method == "GET" and m:
+            seg = next((x for x in enriched_segments(conn, scenario)
+                        if x["id"] == m.group(1)), None)
+            if not seg:
+                raise ApiError(404, "not_found", "Location not found")
+            reports = [dict(r) for r in conn.execute(
+                """SELECT id,hazard,description,status,ai_hazard,ai_confidence,
+                          created_at,updated_at FROM reports
+                   WHERE zone_id=? ORDER BY created_at DESC LIMIT 10""",
+                (seg["id"],))]
+            return self._send_json({"ok": True,
+                                    "location": location_detail(seg, reports)})
+        if method == "GET" and path == "/api/nearby":
+            lat = self._query_float(query, "lat", -90, 90)
+            lng = self._query_float(query, "lng", -180, 180)
+            radius = self._query_float(query, "radius_km", 0.1, 100, default=5.0)
+            results = nearby_locations(enriched_segments(conn, scenario),
+                                       lat, lng, radius)
+            return self._send_json({"ok": True, "centre": {"lat": lat, "lng": lng},
+                                    "radius_km": radius, "count": len(results),
+                                    "nearby": results,
+                                    "last_updated": utc_now_iso()})
+        if method == "GET" and path == "/api/risk-zones":
+            return self._send_json({"ok": True,
+                                    **risk_zones_geojson(enriched_segments(conn, scenario))})
+        if method == "GET" and path == "/api/history":
+            zone_id = query.get("zone", [None])[0]
+            if not zone_id:
+                raise ValidationError("zone", "zone query parameter is required")
+            seg = next((x for x in enriched_segments(conn, scenario)
+                        if x["id"] == zone_id), None)
+            if not seg:
+                raise ApiError(404, "not_found", "Zone not found")
+            hours = int(self._query_float(query, "hours", 1, 168, default=24))
+            return self._send_json({"ok": True, **history_for(conn, seg, hours)})
+        if method == "GET" and path == "/api/routes/compare":
+            start = query.get("from", [None])[0]
+            goal = query.get("to", [None])[0]
+            if not start:
+                raise ValidationError("from", "from query parameter is required")
+            if not goal:
+                raise ValidationError("to", "to query parameter is required")
+            result = compare_routes(start, goal, scenario, db_hazards(conn),
+                                    enriched_segments(conn, scenario))
+            if not result.get("ok"):
+                raise ApiError(400, "route_error", result.get("error", "No route"))
+            return self._send_json(result)
+        if method == "GET" and path == "/api/live-data":
+            return self._send_json(live_data_status(conn))
+
         if method == "GET" and path == "/api/safe-points":
             rows = [dict(r) for r in conn.execute(
                 "SELECT * FROM safe_points ORDER BY name")]
@@ -431,6 +516,13 @@ OPENAPI = {
         "/api/sensors/ingest": {"post": {"summary": "IoT sensor ingest (X-Device-Key)"}},
         "/api/feedback": {"post": {"summary": "Submit feedback"}},
         "/api/model": {"get": {"summary": "ML model card and metrics"}},
+        "/api/locations": {"get": {"summary": "All zones: coords, risk score/category, hazards, source label"}},
+        "/api/locations/{id}": {"get": {"summary": "Location detail: factors, reports, precautions"}},
+        "/api/nearby": {"get": {"summary": "Nearby zones by haversine distance (lat,lng,radius_km)"}},
+        "/api/risk-zones": {"get": {"summary": "GeoJSON FeatureCollection of risk zones + category counts"}},
+        "/api/history": {"get": {"summary": "Historical risk trend for a zone (zone,hours); demo-labelled if no readings"}},
+        "/api/routes/compare": {"get": {"summary": "Safest vs shortest route comparison (from,to) with disclaimer"}},
+        "/api/live-data": {"get": {"summary": "Live-data source integration status (demo vs configured)"}},
     },
 }
 
