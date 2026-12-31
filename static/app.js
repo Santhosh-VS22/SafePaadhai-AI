@@ -529,16 +529,16 @@ const GEO_BASEMAPS = {
   streets: { label: "Streets (OpenStreetMap)",
     tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
     attribution: "© OpenStreetMap contributors" },
-  dark: { label: "Dark (CARTO)",
-    tiles: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-            "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-            "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
-    attribution: "© OpenStreetMap contributors © CARTO" },
-  light: { label: "Light (CARTO)",
-    tiles: ["https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-            "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-            "https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"],
-    attribution: "© OpenStreetMap contributors © CARTO" },
+  dark: { label: "Dark (OSM)", paint: { "raster-brightness-min": 0.55, "raster-brightness-max": 0.05, "raster-saturation": -0.4, "raster-contrast": 0.1 },
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    attribution: "© OpenStreetMap contributors" },
+  light: { label: "Light (OSM)",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    attribution: "© OpenStreetMap contributors" },
   satellite: { label: "Satellite (Esri)",
     tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
     attribution: "Esri, Maxar, Earthstar Geographics" },
@@ -548,7 +548,7 @@ function geoStyle(basemap) {
   return { version: 8,
     sources: { basemap: { type: "raster", tiles: b.tiles, tileSize: 256,
                           attribution: b.attribution } },
-    layers: [{ id: "basemap", type: "raster", source: "basemap" }] };
+    layers: [{ id: "basemap", type: "raster", source: "basemap", paint: b.paint || {} }] };
 }
 
 function geoSetStatus(msg, isError) {
