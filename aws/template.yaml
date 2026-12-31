@@ -1,0 +1,57 @@
+# AWS SAM template — SafePaadhai AI production deployment sketch.
+# Deploy:  sam build && sam deploy --guided
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SafePaadhai AI hyperlocal flood intelligence
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+
+Resources:
+  SegmentStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: segment_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: segment_id
+          KeyType: HASH
+
+  RawTelemetryBucket:
+    Type: AWS::S3::Bucket   # data lake: raw sensor history for SageMaker training
+
+  AlertTopic:
+    Type: AWS::SNS::Topic    # SMS / email / push fan-out for HIGH + CRITICAL
+
+  RiskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: lambda_handler.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SegmentStateTable
+          ALERT_TOPIC: !Ref AlertTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SegmentStateTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+      Events:
+        ApiIngest:
+          Type: Api
+          Properties:
+            Path: /ingest
+            Method: POST
+        # IoT Core rule (console/Terraform): SELECT * FROM 'safepaadhai/sensors/+'
+        # → invoke this Lambda for every field-sensor telemetry message.
+
+Outputs:
+  ApiUrl:
+    Description: Ingest endpoint
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/ingest"
