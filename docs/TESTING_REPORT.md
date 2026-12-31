@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
 *Actual run: 31 December 2026 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 28 tests, all passing (8 core-logic + 20 V3 integration/ML)
+## Result: 42 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
@@ -24,6 +24,20 @@ place rejected; Tamil + English alerts; alert level filtering.
 - ML probability rises with water depth; empty text handled; model card
   discloses synthetic training data
 
+### Geographical risk intelligence (tests/test_geo_api.py)
+- Locations: 17 zones with real lat/lng, category/colour, demo source label
+- Location detail: factors, precautions, DB recent reports; unknown → 404
+- Nearby: haversine sorting/radius (Velachery centre → itself at 0 km);
+  missing/non-numeric/out-of-range lat/lng/radius → structured 400
+- Risk zones: GeoJSON FeatureCollection, 17 features, counts sum to 17
+- History: demo-labelled + deterministic with no readings; DB readings
+  used when present (simulated source still labelled demo); validation
+- Route comparison: safest peak risk ≤ shortest, warnings, Google Maps
+  URL, "NOT a guarantee" disclaimer; missing/unknown params → 400
+- Live data: all sources demo/non-live by default; configured weather
+  feed failure falls back to `demo_fallback`, never fake-live
+- OpenAPI lists all 7 geo endpoints
+
 ### ML evaluation (holdout, SYNTHETIC data — not real-world accuracy)
 - Holdout size: 1200 · Accuracy: 0.9325 ·
   Precision: 0.7963 · Recall: 0.5931 · F1: 0.6798
@@ -35,8 +49,16 @@ place rejected; Tamil + English alerts; alert level filtering.
 ### Manual verification performed
 Backend started locally; health, classify, officer login, AI-classified
 report creation and persona verdict endpoints exercised with curl;
-frontend JS syntax-checked with Node; standalone app logic tested in Node
-(persona verdicts, safe point, route proof, impact strip).
+frontend JS syntax-checked with Node (`node --check` static/app.js +
+extracted standalone scripts); standalone app logic tested in Node
+(persona verdicts, safe point, route proof, impact strip, and geo
+workflow: select Velachery → info panel with coordinates/nearby,
+route comparison safest max-risk 60.9 vs shortest 73.4 with disclaimer
+and Google Maps link, demo-labelled history). Geo endpoints
+curl-verified against a locally running server (locations, detail,
+nearby + 400 case, risk-zones, history, routes/compare, live-data,
+OpenAPI, CSP header allowing MapLibre/tiles/OSRM). MapLibre CDN and
+OSM/CARTO/Esri tile URLs verified reachable (HTTP 200).
 
 ### Known limitations (not hidden)
 No real sensor hardware connected yet; ML trained on synthetic/authored

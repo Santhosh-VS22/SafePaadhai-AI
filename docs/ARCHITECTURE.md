@@ -36,3 +36,30 @@ flowchart LR
   explainable to judges, no black-box dependency, trains in seconds.
 - **AWS production path:** IoT Core, Lambda, DynamoDB, SageMaker,
   Bedrock (guardrailed alert drafting), SNS/Pinpoint, Amplify.
+
+## Geographical risk intelligence layer (graph → real map)
+
+```mermaid
+flowchart LR
+  G[SVG network graph node click] --> SEL[selectLocation id]
+  SEL --> MAP[MapLibre GL map flyTo real lat/lng]
+  MAP --> LAY[Clustered markers + heatmap + risk-zone circles]
+  SEL --> INFO[Info sidebar: factors, reports, precautions, history, nearby]
+  INFO --> GEOAPI[Geo APIs: locations / nearby / risk-zones / history]
+  ROUTE[Route compare] --> CMP[Safest vs shortest + OSRM alternatives]
+  CMP --> MAP
+  GEOAPI --> DB[(SQLite reports + sensor_readings)]
+  GEOAPI --> ENG[Explainable risk engine]
+```
+
+- `app/geo.py` converts assessed zones into map-ready payloads
+  (categories reuse `risk_engine.risk_level` thresholds), haversine
+  nearby search, GeoJSON risk zones, DB-or-demo history, route
+  comparison and live-data source status.
+- Frontend (full-stack `static/` and standalone `index.html`) shares
+  one MapLibre module: floating search, geolocation, basemap layers
+  (OSM/CARTO/Esri), dark/light theme, risk filters, heatmap/circles/
+  clustering toggles, pulsing selected marker, route lines.
+- Honesty: demo data is labelled in payloads and UI; routes carry a
+  "not guaranteed safe" disclaimer. Details:
+  `docs/GEO_RISK_INTELLIGENCE.md`.
