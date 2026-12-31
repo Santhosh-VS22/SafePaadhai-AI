@@ -1,0 +1,2 @@
+# SafePaadhai AI demo needs NO third-party packages (Python 3.10+ stdlib only).
+# Production AWS deployment uses boto3, which is pre-installed in Lambda.

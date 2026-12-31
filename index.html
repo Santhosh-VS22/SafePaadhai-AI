@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SafePaadhai AI — Hyperlocal Flood Intelligence</title>
+<style>:root{--bg:#06121f;--card:#0b1e33;--card2:#0e2742;--text:#eaf4ff;--muted:#9db8d2;
+--teal:#19c2c2;--amber:#ffb020;--orange:#ff7a1a;--red:#ff3b57;--green:#2ed573}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+background:radial-gradient(1000px 500px at 80% -10%,#0d3a5c,var(--bg));color:var(--text)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 28px 8px;flex-wrap:wrap}
+h1{margin:0;font-size:34px;letter-spacing:.2px}h1 span{color:var(--teal)}
+header p{margin:4px 0;color:var(--muted)}.badge{border:1px solid #1e4a6b;background:#0a243d;
+padding:8px 14px;border-radius:999px;color:#bfe9ff;font-size:13px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid #173a58;
+border-radius:18px;padding:18px;margin:14px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.controls{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.controls label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px;min-width:170px}
+.controls b{color:var(--text)}input[type=range]{accent-color:var(--teal);width:100%}
+button{background:#123453;color:var(--text);border:1px solid #24557e;border-radius:10px;
+padding:9px 14px;cursor:pointer;font-weight:600}button:hover{border-color:var(--teal)}
+button.active{background:var(--teal);color:#04222b;border-color:var(--teal)}
+button.primary{background:var(--teal);color:#04222b;border-color:var(--teal)}button.small{padding:4px 10px;font-size:12px}
+.scenario-btns{display:flex;gap:8px;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(480px,1.25fr) 1fr;gap:4px;align-items:start}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+h2{margin:2px 0 12px;font-size:19px}h2 small{color:var(--muted);font-weight:400;font-size:13px}
+#map{width:100%;height:auto;background:linear-gradient(160deg,#08233c,#061a2e);border-radius:14px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:10px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+.low{background:var(--green)}.mod{background:var(--amber)}.high{background:var(--orange)}.crit{background:var(--red)}
+.line{display:inline-block;width:22px;height:4px;background:var(--teal);border-radius:2px;margin-right:5px;vertical-align:middle}
+.detail{margin-top:14px;background:#081b2f;border:1px solid #173a58;border-radius:12px;padding:14px;line-height:1.55}
+.detail .score{font-size:30px;font-weight:800}.pill{display:inline-block;padding:2px 10px;border-radius:999px;
+font-size:12px;font-weight:700;margin-left:8px;vertical-align:middle}
+.pill.LOW{background:#0d3b26;color:#7dffb8}.pill.MODERATE{background:#4a3503;color:#ffd166}
+.pill.HIGH{background:#4d2703;color:#ffb37d}.pill.CRITICAL{background:#4d0f1c;color:#ff8fa3}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{background:#081b2f;color:var(--text);border:1px solid #24557e;border-radius:10px;padding:9px;max-width:210px}
+.output,.hint{color:var(--muted);line-height:1.55;margin-top:10px}.output b{color:var(--text)}
+.queue{margin:0;padding-left:22px;line-height:1.5}.queue li{margin:9px 0}
+.queue .why{color:var(--muted);font-size:13px;display:block}
+.alerts{display:flex;flex-direction:column;gap:10px}.alert{background:#081b2f;border-left:4px solid var(--amber);
+border-radius:10px;padding:11px 13px;line-height:1.5;font-size:14px}
+.alert.CRITICAL{border-color:var(--red)}.alert.HIGH{border-color:var(--orange)}
+footer{color:var(--muted);text-align:center;padding:8px 20px 26px;font-size:13px}
+.zone{cursor:pointer}.zone text{fill:#d9ecff;font-size:11.5px;font-weight:600;paint-order:stroke;stroke:#06121f;stroke-width:3px}
+
+.personas{display:flex;gap:8px;flex-wrap:wrap;margin:0 14px}
+.personas button{flex:1;min-width:140px;padding:12px 8px;font-size:14px}
+.impact{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px}
+.impact .stat{background:#081b2f;border:1px solid #173a58;border-radius:14px;padding:14px;text-align:center}
+.impact .num{font-size:28px;font-weight:800;color:var(--teal)}
+.impact .lbl{color:var(--muted);font-size:12.5px;margin-top:2px}
+.verdict{font-size:24px;font-weight:800;margin:6px 0}
+.checklist{margin:8px 0;padding-left:20px;line-height:1.6;color:var(--muted)}
+body.large{font-size:118%} body.large .detail,body.large .output{line-height:1.8}
+#demoCaption{display:none;margin:0 14px;background:#3a2a03;border:1px solid var(--amber);
+ color:#ffe1a8;border-radius:12px;padding:13px 16px;font-size:16px;line-height:1.5}
+.sos{background:#4d0f1c!important;border-color:#ff3b57!important;color:#ffd7de!important}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌊 SafePaadhai <span>AI</span></h1>
+    <p><b>Monsoon Safety OS for Everyone</b> · One flood, many journeys — personalised safety for students, elders, parents, riders, ambulances &amp; officers · simulated sensor demo</p>
+  </div>
+  <div class="badge">KAIROS 2027 · AWS-powered design</div>
+</header>
+
+
+<div class="personas" id="personas"></div>
+<div class="impact" id="impact"></div>
+<div id="demoCaption"></div>
+
+<section class="controls card">
+  <div class="scenario-btns">
+    <button data-scenario="normal">☀️ Normal rain</button>
+    <button data-scenario="heavy" class="active">🌧️ Heavy rain</button>
+    <button data-scenario="extreme">🌀 Michaung-like burst</button>
+  </div>
+  <button id="demoBtn" class="primary">▶ Judge Demo (60 sec)</button>
+  <button id="largeBtn">🔠 Large text</button>
+  <label>Rainfall <b id="rainVal">38 mm/hr</b>
+    <input id="rain" type="range" min="0" max="100" value="38"></label>
+  <label>Tide <b id="tideVal">0.9 m</b>
+    <input id="tide" type="range" min="0" max="18" value="9"></label>
+  <label>Extra drain blockage <b id="blockVal">0%</b>
+    <input id="block" type="range" min="0" max="40" value="0"></label>
+</section>
+
+<main>
+  <section class="card map-card">
+    <h2>Live street-risk map <small>(click a zone)</small></h2>
+    <svg id="map" viewBox="0 0 640 520" role="img" aria-label="Chennai flood risk map"></svg>
+    <div class="legend">
+      <span><i class="dot low"></i>Low</span><span><i class="dot mod"></i>Moderate</span>
+      <span><i class="dot high"></i>High</span><span><i class="dot crit"></i>Critical</span>
+      <span><i class="line"></i>Safe route</span>
+    </div>
+    <div id="detail" class="detail">Select a zone to see why it is risky and what happens in the next hour.</div>
+  </section>
+
+  <aside>
+    
+<section class="card">
+      <h2>🛟 Am I safe?</h2>
+      <div id="amISafe" class="output">Pick your persona above, then tap a zone on the map.</div>
+      <div class="row" style="margin-top:10px">
+        <button id="voiceBtn" class="primary">🔊 Hear my alert</button>
+        <button id="safePointBtn">🏫 Nearest safe point</button>
+      </div>
+      <div id="safePointOut" class="output"></div>
+    </section>
+
+    <section class="card">
+      <h2>🆘 Need help / SOS</h2>
+      <div class="row">
+        <select id="sosNeed"><option>Rescue needed</option><option>Medical help</option>
+        <option>Food &amp; water</option><option>Power / electrical danger</option>
+        <option>Elderly / child assistance</option></select>
+        <button id="sosBtn" class="sos">Send SOS</button>
+      </div>
+      <div id="sosOut" class="output">SOS creates a ready-to-send emergency message and boosts your zone in the authority queue.</div>
+    </section>
+
+    <section class="card">
+      <h2>🧭 Safest route</h2>
+      <div class="row">
+        <select id="from"></select><span>→</span><select id="to"></select>
+        <button id="routeBtn" class="primary">Find safe route</button>
+      </div>
+      <div id="routeOut" class="output">Risk-weighted routing avoids flooded streets, underpasses and reported hazards.</div>
+    </section>
+
+    <section class="card">
+      <h2>🚨 Authority action queue</h2>
+      <p class="hint">Where should pumps &amp; rescue go first? Risk × who is exposed.</p>
+      <ol id="queue" class="queue"></ol>
+    </section>
+
+    <section class="card">
+      <h2>📣 Citizen report</h2>
+      <div class="row">
+        <select id="reportSeg"></select>
+        <select id="reportHazard">
+          <option>blocked drain</option><option>open manhole</option>
+          <option>waterlogging</option><option>electrical hazard</option>
+          <option>fallen tree</option><option>underpass flooding</option>
+        </select>
+        <button id="reportBtn" class="primary">Report</button>
+      </div>
+      <div id="reportOut" class="output">Reports instantly raise that street's risk score for everyone.</div>
+    </section>
+
+    <section class="card">
+      <h2>📱 Alerts <button id="langBtn" class="small">தமிழ் / English</button></h2>
+      <div id="alerts" class="alerts"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>Demo uses simulated sensors. Production: AWS IoT Core · Lambda · DynamoDB · SageMaker · Bedrock · SNS.
+Always follow official IMD / municipal advisories.</footer>
+
+<script>
+// ===== Embedded demo data (simulated sensors, Chennai zones) =====
+const SEGMENTS = [{"id": "semmancheri", "name": "Semmancheri (near Sathyabama)", "lat": 12.872, "lng": 80.22, "elevation_m": 4.2, "drain_capacity": 0.62, "blockage": 0.35, "water_depth_cm": 8, "vulnerability": 0.55, "population": 18000, "critical": ["college", "hostels"], "hazards": []}, {"id": "sholinganallur", "name": "Sholinganallur Junction", "lat": 12.901, "lng": 80.228, "elevation_m": 3.8, "drain_capacity": 0.58, "blockage": 0.42, "water_depth_cm": 11, "vulnerability": 0.48, "population": 24000, "critical": ["IT corridor", "bus stop"], "hazards": ["waterlogging"]}, {"id": "thoraipakkam", "name": "Thoraipakkam", "lat": 12.941, "lng": 80.235, "elevation_m": 3.1, "drain_capacity": 0.52, "blockage": 0.55, "water_depth_cm": 16, "vulnerability": 0.62, "population": 21000, "critical": ["school", "clinic"], "hazards": ["blocked drain"]}, {"id": "perumbakkam", "name": "Perumbakkam", "lat": 12.905, "lng": 80.193, "elevation_m": 2.4, "drain_capacity": 0.44, "blockage": 0.63, "water_depth_cm": 22, "vulnerability": 0.84, "population": 26000, "critical": ["resettlement housing", "school"], "hazards": ["waterlogging"]}, {"id": "pallikaranai", "name": "Pallikaranai Marsh Edge", "lat": 12.938, "lng": 80.212, "elevation_m": 1.9, "drain_capacity": 0.4, "blockage": 0.58, "water_depth_cm": 26, "vulnerability": 0.78, "population": 19000, "critical": ["low-income housing"], "hazards": ["marsh overflow risk"]}, {"id": "velachery", "name": "Velachery", "lat": 12.981, "lng": 80.218, "elevation_m": 2.7, "drain_capacity": 0.47, "blockage": 0.66, "water_depth_cm": 24, "vulnerability": 0.72, "population": 34000, "critical": ["hospital", "railway station"], "hazards": ["blocked drain", "waterlogging"]}, {"id": "madipakkam", "name": "Madipakkam", "lat": 12.964, "lng": 80.196, "elevation_m": 2.9, "drain_capacity": 0.5, "blockage": 0.6, "water_depth_cm": 19, "vulnerability": 0.69, "population": 28000, "critical": ["school", "elderly care"], "hazards": ["waterlogging"]}, {"id": "tambaram", "name": "Tambaram", "lat": 12.925, "lng": 80.1, "elevation_m": 8.5, "drain_capacity": 0.7, "blockage": 0.3, "water_depth_cm": 6, "vulnerability": 0.52, "population": 42000, "critical": ["hospital", "railway station"], "hazards": []}, {"id": "mylapore", "name": "Mylapore", "lat": 13.036, "lng": 80.267, "elevation_m": 5.6, "drain_capacity": 0.66, "blockage": 0.38, "water_depth_cm": 7, "vulnerability": 0.58, "population": 30000, "critical": ["hospital", "temple crowds"], "hazards": []}, {"id": "anna-nagar", "name": "Anna Nagar", "lat": 13.085, "lng": 80.21, "elevation_m": 7.2, "drain_capacity": 0.72, "blockage": 0.28, "water_depth_cm": 5, "vulnerability": 0.45, "population": 38000, "critical": ["hospital", "schools"], "hazards": []}, {"id": "guindy", "name": "Guindy Underpass", "lat": 13.006, "lng": 80.22, "elevation_m": 2.2, "drain_capacity": 0.46, "blockage": 0.52, "water_depth_cm": 18, "vulnerability": 0.66, "population": 15000, "critical": ["underpass", "metro"], "hazards": ["underpass flooding"]}, {"id": "saidapet", "name": "Saidapet / Adyar Bank", "lat": 13.021, "lng": 80.225, "elevation_m": 2.5, "drain_capacity": 0.48, "blockage": 0.49, "water_depth_cm": 17, "vulnerability": 0.74, "population": 27000, "critical": ["riverbank housing"], "hazards": ["river rise"]}, {"id": "chromepet", "name": "Chromepet", "lat": 12.951, "lng": 80.146, "elevation_m": 11.0, "drain_capacity": 0.74, "blockage": 0.24, "water_depth_cm": 4, "vulnerability": 0.46, "population": 30000, "critical": ["railway station"], "hazards": []}, {"id": "porur", "name": "Porur", "lat": 13.035, "lng": 80.156, "elevation_m": 9.4, "drain_capacity": 0.68, "blockage": 0.34, "water_depth_cm": 6, "vulnerability": 0.54, "population": 36000, "critical": ["hospital"], "hazards": []}, {"id": "koyambedu", "name": "Koyambedu", "lat": 13.069, "lng": 80.195, "elevation_m": 8.8, "drain_capacity": 0.7, "blockage": 0.3, "water_depth_cm": 5, "vulnerability": 0.5, "population": 26000, "critical": ["bus terminus", "metro"], "hazards": []}, {"id": "adyar", "name": "Adyar", "lat": 13.001, "lng": 80.257, "elevation_m": 4.6, "drain_capacity": 0.6, "blockage": 0.42, "water_depth_cm": 10, "vulnerability": 0.57, "population": 25000, "critical": ["hospital"], "hazards": []}, {"id": "t-nagar", "name": "T. Nagar", "lat": 13.042, "lng": 80.234, "elevation_m": 6.1, "drain_capacity": 0.64, "blockage": 0.4, "water_depth_cm": 8, "vulnerability": 0.55, "population": 32000, "critical": ["commercial district"], "hazards": []}];
+const EDGES = [["semmancheri", "sholinganallur", 3.4, "arterial"], ["semmancheri", "perumbakkam", 4.1, "collector"], ["sholinganallur", "thoraipakkam", 4.6, "arterial"], ["sholinganallur", "perumbakkam", 3.8, "collector"], ["perumbakkam", "pallikaranai", 4.0, "collector"], ["perumbakkam", "tambaram", 10.5, "arterial"], ["pallikaranai", "madipakkam", 3.6, "collector"], ["pallikaranai", "thoraipakkam", 3.9, "collector"], ["thoraipakkam", "velachery", 4.8, "arterial"], ["madipakkam", "velachery", 3.2, "collector"], ["madipakkam", "tambaram", 11.0, "arterial"], ["velachery", "guindy", 4.4, "arterial"], ["velachery", "saidapet", 5.1, "collector"], ["guindy", "saidapet", 2.4, "arterial"], ["saidapet", "mylapore", 4.7, "arterial"], ["guindy", "anna-nagar", 9.2, "arterial"], ["mylapore", "anna-nagar", 10.8, "arterial"], ["tambaram", "guindy", 13.5, "arterial"], ["tambaram", "chromepet", 5.2, "arterial"], ["chromepet", "porur", 12.4, "arterial"], ["chromepet", "guindy", 9.8, "arterial"], ["porur", "koyambedu", 6.3, "arterial"], ["porur", "guindy", 8.6, "arterial"], ["koyambedu", "anna-nagar", 3.4, "arterial"], ["thoraipakkam", "adyar", 7.0, "arterial"], ["adyar", "mylapore", 4.2, "collector"], ["adyar", "saidapet", 3.8, "collector"], ["saidapet", "t-nagar", 3.1, "collector"], ["t-nagar", "mylapore", 3.6, "collector"], ["t-nagar", "anna-nagar", 6.8, "arterial"], ["guindy", "t-nagar", 4.5, "arterial"]];
+
+// ===== Risk engine (mirrors app/risk_engine.py) =====
+const clamp = (v, lo=0, hi=1) => Math.max(lo, Math.min(hi, v));
+const citizenHazards = {};
+let segments = [], routePath = [], lang = "en", selectedId = null;
+const COLOUR = { LOW:"#2ed573", MODERATE:"#ffb020", HIGH:"#ff7a1a", CRITICAL:"#ff3b57" };
+const SCENARIOS = { normal:{rain:12,tide:6,block:0}, heavy:{rain:38,tide:9,block:0},
+                    extreme:{rain:82,tide:16,block:20} };
+const $ = id => document.getElementById(id);
+
+function scenario() {
+  $("rainVal").textContent = $("rain").value + " mm/hr";
+  $("tideVal").textContent = ($("tide").value/10).toFixed(1) + " m";
+  $("blockVal").textContent = $("block").value + "%";
+  return { rainfall:+$("rain").value, tide:$("tide").value/10, blockDelta:$("block").value/100 };
+}
+function level(score){ return score>=75?"CRITICAL":score>=55?"HIGH":score>=35?"MODERATE":"LOW"; }
+
+function assess(seg, sc) {
+  const hazards = [...new Set([...(seg.hazards||[]), ...(citizenHazards[seg.id]||[])])];
+  const blockage = clamp(seg.blockage + sc.blockDelta);
+  const rainF = clamp(sc.rainfall/90), depthF = clamp(seg.water_depth_cm/45);
+  const drainGap = clamp(1-seg.drain_capacity), lowLying = clamp(1-seg.elevation_m/10);
+  const tideF = clamp(sc.tide/1.8), hazardF = clamp(0.35*hazards.length);
+  const weighted = {
+    "rainfall intensity":0.24*rainF, "current water depth":0.22*depthF,
+    "drain blockage":0.18*blockage, "drainage capacity gap":0.12*drainGap,
+    "low-lying terrain":0.10*lowLying, "high-tide backflow":0.08*tideF,
+    "reported hazards":0.06*hazardF,
+    "rain × blocked-drain interaction":0.12*rainF*blockage };
+  const raw = Object.values(weighted).reduce((a,b)=>a+b,0);
+  const score = Math.round(1000/(1+Math.exp(-6*(raw-0.42))))/10;
+  const inflow = sc.rainfall*0.10*(0.55+0.45*lowLying);
+  const outflow = 9*seg.drain_capacity*(1-0.75*blockage)*(1-0.35*tideF);
+  const net = Math.max(-4, inflow-outflow);
+  const lvl = level(score);
+  const action = lvl==="CRITICAL" ? "Close flooded stretches, deploy pumps + rescue team, send targeted evacuation alert"
+    : lvl==="HIGH" ? "Pre-position pumps, clear drain blockage, warn residents and divert traffic"
+    : lvl==="MODERATE" ? "Monitor every 15 min, inspect drains, issue watch advisory"
+    : "Routine monitoring";
+  return { ...seg, hazards, risk_score:score, risk_level:lvl,
+    forecast60: Math.round(Math.max(0, seg.water_depth_cm+net)*10)/10,
+    net_rise: Math.round(net*10)/10, effective_blockage:blockage,
+    top_factors: Object.entries(weighted).sort((a,b)=>b[1]-a[1]).slice(0,3)
+      .map(([factor,v])=>({factor, contribution_pct:Math.round(1000*v/Math.max(raw,1e-9))/10})),
+    recommended_action:action,
+    priority_score: Math.round(score*(0.55+0.45*seg.vulnerability)*
+      (1+Math.min(seg.population,40000)/200000)*10)/10 };
+}
+function assessAll(){ const sc=scenario(); return SEGMENTS.map(s=>assess(s,sc)); }
+
+// ===== Safe routing (risk-weighted Dijkstra, mirrors app/routing.py) =====
+function safestRoute(start, goal) {
+  const byId = Object.fromEntries(segments.map(s=>[s.id,s]));
+  function dijkstra(allowCritical) {
+    const graph = {}; segments.forEach(s=>graph[s.id]=[]);
+    for (const [a,b,km] of EDGES) {
+      const worst = Math.max(byId[a].risk_score, byId[b].risk_score);
+      if (worst>=78 && !allowCritical) continue;
+      const cost = km*(1+Math.pow(worst/100,2)*6) + 0.8*(byId[a].hazards.length+byId[b].hazards.length);
+      graph[a].push([b,cost,km]); graph[b].push([a,cost,km]);
+    }
+    const dist={[start]:0}, prev={}, realKm={[start]:0}, heap=[[0,start]];
+    while (heap.length) {
+      heap.sort((x,y)=>x[0]-y[0]);
+      const [cost,node] = heap.shift();
+      if (node===goal) break;
+      if (cost>(dist[node]??Infinity)) continue;
+      for (const [nxt,ec,km] of graph[node]||[]) {
+        const nc = cost+ec;
+        if (nc<(dist[nxt]??Infinity)) { dist[nxt]=nc; realKm[nxt]=realKm[node]+km; prev[nxt]=node; heap.push([nc,nxt]); }
+      }
+    }
+    if (!(goal in dist)) return null;
+    const path=[goal]; let n=goal;
+    while (n!==start){ n=prev[n]; path.push(n); }
+    return { path:path.reverse(), distance_km:Math.round(realKm[goal]*10)/10 };
+  }
+  let found = dijkstra(false), warning = null;
+  if (!found) { found = dijkstra(true);
+    warning = "No fully safe route exists right now. This is the least-risk option — travel only if essential and follow official advisories."; }
+  if (!found) return null;
+  return { ...found, names:found.path.map(id=>byId[id].name),
+           max_risk:Math.max(...found.path.map(id=>byId[id].risk_score)), warning };
+}
+
+// ===== Alerts (mirrors app/alerts.py) =====
+const TEMPLATES = {
+  en:{ CRITICAL:"🔴 FLOOD ALERT {name}: water may reach {depth} cm in 60 min. Avoid this area and underpasses. Move vehicles/valuables to higher ground. Follow official advisories. — SafePaadhai AI",
+       HIGH:"🟠 FLOOD WARNING {name}: water may reach {depth} cm in 60 min. Avoid low-lying streets; use the safe route. — SafePaadhai AI",
+       MODERATE:"🟡 FLOOD WATCH {name}: heavy rain may waterlog streets (~{depth} cm in 60 min). Travel carefully. — SafePaadhai AI" },
+  ta:{ CRITICAL:"🔴 வெள்ள எச்சரிக்கை {name}: 60 நிமிடங்களில் நீர் {depth} செ.மீ. வரை உயரலாம். இந்தப் பகுதி மற்றும் சுரங்கப் பாதைகளைத் தவிர்க்கவும். வாகனங்கள்/முக்கியப் பொருட்களை உயரமான இடத்திற்கு மாற்றவும். அதிகாரப்பூர்வ அறிவிப்புகளைப் பின்பற்றவும். — SafePaadhai AI",
+       HIGH:"🟠 வெள்ள எச்சரிக்கை {name}: 60 நிமிடங்களில் நீர் {depth} செ.மீ. வரை உயரலாம். தாழ்வான தெருக்களைத் தவிர்த்து, பாதுகாப்பான வழியைப் பயன்படுத்தவும். — SafePaadhai AI",
+       MODERATE:"🟡 வெள்ளக் கண்காணிப்பு {name}: கனமழையால் தெருக்களில் நீர் தேங்கலாம் (60 நிமிடங்களில் ~{depth} செ.மீ.). கவனமாகப் பயணம் செய்யவும். — SafePaadhai AI" }
+};
+
+// ===== Rendering =====
+function xy(seg){ return [50+(seg.lng-80.07)/(80.30-80.07)*540, 490-(seg.lat-12.84)/(13.11-12.84)*450]; }
+function drawMap(){
+  const byId = Object.fromEntries(segments.map(s=>[s.id,s]));
+  let svg = "";
+  for (let i=0;i<segments.length;i++) for (let j=i+1;j<segments.length;j++){
+    const [x1,y1]=xy(segments[i]),[x2,y2]=xy(segments[j]);
+    if (Math.hypot(x1-x2,y1-y2)<150)
+      svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1b4468" stroke-width="2"/>`;
+  }
+  if (routePath.length>1){
+    const pts = routePath.map(id=>xy(byId[id]).join(",")).join(" ");
+    svg += `<polyline points="${pts}" fill="none" stroke="#19c2c2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  for (const seg of segments){
+    const [x,y]=xy(seg), r=13+seg.risk_score/9;
+    svg += `<g class="zone" data-id="${seg.id}">
+      <circle cx="${x}" cy="${y}" r="${r}" fill="${COLOUR[seg.risk_level]}" opacity="0.28"/>
+      <circle cx="${x}" cy="${y}" r="8" fill="${COLOUR[seg.risk_level]}" stroke="${seg.id===selectedId?"#fff":"#06121f"}" stroke-width="2.5"/>
+      <text x="${x+13}" y="${y+4}">${seg.name.split(" (")[0].split(" /")[0]} · ${Math.round(seg.risk_score)}</text></g>`;
+  }
+  $("map").innerHTML = svg;
+  document.querySelectorAll(".zone").forEach(el=>el.addEventListener("click",()=>showDetail(el.dataset.id)));
+}
+function showDetail(id){
+  selectedId=id;
+  const s=segments.find(x=>x.id===id); if(!s) return;
+  drawMap();
+  $("detail").innerHTML = `
+    <span class="score" style="color:${COLOUR[s.risk_level]}">${s.risk_score}</span>
+    <span class="pill ${s.risk_level}">${s.risk_level}</span>
+    <b style="font-size:18px">&nbsp;${s.name}</b><br>
+    Water now <b>${s.water_depth_cm} cm</b> → in 60 min <b>${s.forecast60} cm</b>
+    (rising ${s.net_rise} cm/hr) · drain blockage ${Math.round(s.effective_blockage*100)}%<br>
+    <b>Why:</b> ${s.top_factors.map(f=>`${f.factor} (${f.contribution_pct}%)`).join(" · ")}<br>
+    <b>Action:</b> ${s.recommended_action}<br>
+    <span style="color:#9db8d2">Exposed: ~${s.population.toLocaleString("en-IN")} people · ${s.critical.join(", ")}</span>`;
+}
+function refresh(){
+  segments = assessAll();
+  drawMap();
+  if (selectedId) showDetail(selectedId);
+  const queue=[...segments].map(s=>({...s, priority_score:Math.round((s.priority_score+(sosZones.has(s.id)?15:0))*10)/10, sos:sosZones.has(s.id)})).sort((a,b)=>b.priority_score-a.priority_score).slice(0,5);
+  $("queue").innerHTML = queue.map(s=>`<li><b>${s.name}</b>${s.sos?" 🆘":""} — priority ${s.priority_score}
+    <span class="pill ${s.risk_level}">${s.risk_level}</span>
+    <span class="why">${s.recommended_action}. Why: ${s.top_factors.map(f=>f.factor).join(", ")}.</span></li>`).join("");
+  const order={LOW:0,MODERATE:1,HIGH:2,CRITICAL:3};
+  const alerts=segments.filter(s=>order[s.risk_level]>=1).sort((a,b)=>b.risk_score-a.risk_score).slice(0,4);
+  $("alerts").innerHTML = alerts.length ? alerts.map(s=>
+    `<div class="alert ${s.risk_level}">${TEMPLATES[lang][s.risk_level].replace("{name}",s.name).replace("{depth}",s.forecast60)}</div>`).join("")
+    : `<div class="alert">No alerts at this rainfall level.</div>`;
+  if (typeof renderImpact==="function") renderImpact();
+  if (typeof renderAmISafe==="function") renderAmISafe();
+}
+function fillSelects(){
+  const opts=segments.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
+  $("from").innerHTML=opts; $("to").innerHTML=opts; $("reportSeg").innerHTML=opts;
+  $("from").value="semmancheri"; $("to").value="anna-nagar"; $("reportSeg").value="velachery";
+}
+$("routeBtn").addEventListener("click",()=>{
+  const res=safestRoute($("from").value,$("to").value);
+  if(!res){ $("routeOut").textContent="No route found."; return; }
+  routePath=res.path; drawMap();
+  const short = (typeof shortestRoute==="function") ? shortestRoute($("from").value,$("to").value) : null;
+  const proof = short && short.max_risk>res.max_risk
+    ? `<br>🛡️ Shortest route peaks at risk <b>${short.max_risk}</b> (${short.distance_km} km). SafePaadhai cuts peak risk by <b>${Math.round((1-res.max_risk/short.max_risk)*100)}%</b>.` : "";
+  $("routeOut").innerHTML=`<b>${res.names.join(" → ")}</b><br>${res.distance_km} km · highest risk on route: <b>${res.max_risk}</b>`+proof+
+    (res.warning?`<br>⚠️ ${res.warning}`:`<br>✅ Route avoids critical flooded segments.`);
+});
+$("reportBtn").addEventListener("click",()=>{
+  const id=$("reportSeg").value, hazard=$("reportHazard").value;
+  citizenHazards[id]=citizenHazards[id]||[];
+  if(!citizenHazards[id].includes(hazard)) citizenHazards[id].push(hazard);
+  $("reportOut").textContent="Report added. Risk score updated for everyone.";
+  selectedId=id; refresh();
+});
+$("langBtn").addEventListener("click",()=>{ lang=lang==="en"?"ta":"en"; refresh(); });
+document.querySelectorAll("[data-scenario]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-scenario]").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  const s=SCENARIOS[btn.dataset.scenario];
+  $("rain").value=s.rain; $("tide").value=s.tide; $("block").value=s.block;
+  routePath=[]; refresh();
+}));
+["rain","tide","block"].forEach(id=>$(id).addEventListener("input",refresh));
+
+// ===== V2: One flood, many journeys — persona-personalised safety =====
+const PERSONAS = {
+  student:  { label:"🎓 Student", threshold:30,
+    advice:"Avoid waterlogged shortcuts and underpasses; inform your hostel/college warden of your route.",
+    checklist:["Charge phone + power bank","Keep ID & documents in a waterproof pouch","Share live location with a friend"] },
+  elderly:  { label:"👵 Elderly / Wheelchair", threshold:10,
+    advice:"Even shallow water hides open drains. Do not wade — move to the nearest safe point early, with help.",
+    checklist:["Keep medicines & torch within reach","Ask a neighbour/volunteer to stay in contact","Move to ground-floor safe point before water rises"] },
+  parent:   { label:"👨‍👩‍👧 Parent & Child", threshold:15,
+    advice:"Children must never play or walk in floodwater — infection and hidden manholes are the biggest risks.",
+    checklist:["Pack baby food, water & dry clothes","Keep school emergency number saved","Avoid driving through flooded streets with children"] },
+  delivery: { label:"🛵 Delivery Rider", threshold:20,
+    advice:"Your bike stalls at ~20 cm. Decline orders into red zones — the app gives you proof for your platform.",
+    checklist:["Check route risk before accepting an order","Never cross a flooded underpass for a delivery","Keep rain gear & phone pouch ready"] },
+  ambulance:{ label:"🚑 Ambulance", threshold:35,
+    advice:"Priority routing to the hospital with the lowest maximum risk, even if slightly longer.",
+    checklist:["Confirm receiving hospital is reachable","Avoid underpasses at HIGH risk or above","Share ETA + route with control room"] },
+  officer:  { label:"🏛️ Ward Officer", threshold:999,
+    advice:"Deploy pumps by the action queue: risk × who is exposed. Clear blocked drains before the next burst.",
+    checklist:["Pre-position pumps at top-3 queue zones","Close critical underpasses early","Publish Tamil/English updates every hour"] },
+};
+let persona = "student";
+const sosZones = new Set();
+const SAFE_POINTS = [
+  { name:"Anna Nagar School Relief Shelter", type:"Shelter", zone:"anna-nagar", capacity:"400 people" },
+  { name:"Tambaram Govt Hospital", type:"Hospital", zone:"tambaram", capacity:"Emergency care" },
+  { name:"Chromepet Community Hall", type:"Shelter", zone:"chromepet", capacity:"250 people" },
+  { name:"Koyambedu Relief Centre", type:"Shelter", zone:"koyambedu", capacity:"600 people" },
+  { name:"Porur Hospital", type:"Hospital", zone:"porur", capacity:"Emergency care" },
+  { name:"Mylapore School Shelter", type:"Shelter", zone:"mylapore", capacity:"300 people" },
+];
+
+function renderPersonas(){
+  $("personas").innerHTML = Object.entries(PERSONAS).map(([id,p]) =>
+    `<button data-persona="${id}" class="${id===persona?"active":""}">${p.label}</button>`).join("");
+  document.querySelectorAll("[data-persona]").forEach(b =>
+    b.addEventListener("click", () => { persona=b.dataset.persona; renderPersonas(); refresh(); }));
+}
+function renderImpact(){
+  const order={LOW:0,MODERATE:1,HIGH:2,CRITICAL:3};
+  const exposed = segments.filter(s=>order[s.risk_level]>=2)
+                          .reduce((a,s)=>a+s.population,0);
+  const critical = segments.filter(s=>s.risk_level==="CRITICAL").length;
+  $("impact").innerHTML = `
+    <div class="stat"><div class="num">${segments.length}</div><div class="lbl">street zones monitored</div></div>
+    <div class="stat"><div class="num">${exposed.toLocaleString("en-IN")}</div><div class="lbl">people in high-risk zones (simulated)</div></div>
+    <div class="stat"><div class="num">${critical}</div><div class="lbl">critical zones right now</div></div>
+    <div class="stat"><div class="num">6</div><div class="lbl">personas protected, one engine</div></div>
+    <div class="stat"><div class="num">2</div><div class="lbl">languages · SMS / IVR / app</div></div>`;
+}
+function renderAmISafe(){
+  const s = segments.find(x=>x.id===selectedId) || segments[0];
+  if(!s) return;
+  const p = PERSONAS[persona];
+  const verdict = persona==="officer" ? `${s.risk_level} — act on the queue below`
+    : s.forecast60 <= p.threshold*0.6 ? "✅ SAFE for you right now"
+    : s.forecast60 <= p.threshold ? "⚠️ CAUTION — travel only if needed"
+    : "⛔ DO NOT GO — unsafe for you";
+  const colour = verdict.startsWith("✅") ? "#2ed573" : verdict.startsWith("⚠️") ? "#ffb020" : "#ff3b57";
+  $("amISafe").innerHTML = `
+    <div class="verdict" style="color:${colour}">${verdict}</div>
+    <b>${p.label}</b> in <b>${s.name}</b>: water may reach <b>${s.forecast60} cm</b> in 60 min
+    (your safe limit ≈ ${p.threshold===999?"—":p.threshold+" cm"}).<br>${p.advice}
+    <ul class="checklist">${p.checklist.map(c=>`<li>${c}</li>`).join("")}</ul>`;
+}
+function nearestSafePoint(){
+  const from = selectedId || "velachery";
+  const byId = Object.fromEntries(segments.map(s=>[s.id,s]));
+  let best=null;
+  for (const sp of SAFE_POINTS){
+    if (sp.zone===from) continue;
+    const r = safestRoute(from, sp.zone);
+    if(!r) continue;
+    const routeRisk = Math.max(...r.path.slice(1).map(id=>byId[id].risk_score), 0);
+    const score = routeRisk + r.distance_km*1.5;
+    if(!best || score<best.score) best={...sp, route:r, score, routeRisk};
+  }
+  if(!best) return;
+  routePath = best.route.path; drawMap();
+  $("safePointOut").innerHTML =
+    `🏫 <b>${best.name}</b> (${best.type}, ${best.capacity}) in ${byId[best.zone].name}<br>` +
+    `Route: ${best.route.names.join(" → ")}<br>${best.route.distance_km} km · highest risk after leaving your zone: <b>${best.routeRisk}</b>` +
+    (best.route.warning?`<br>⚠️ ${best.route.warning}`:`<br>✅ Reachable without crossing critical zones.`);
+}
+$("safePointBtn").addEventListener("click", nearestSafePoint);
+$("voiceBtn").addEventListener("click", () => {
+  const s = segments.find(x=>x.id===selectedId) || segments[0];
+  const text = (TEMPLATES[lang][s.risk_level] || TEMPLATES[lang].MODERATE)
+    .replace("{name}",s.name).replace("{depth}",s.forecast60).replace(/[🔴🟠🟡🟢]/g,"");
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang==="ta" ? "ta-IN" : "en-IN"; u.rate = 0.95;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch(e) { alert(text); }
+});
+$("sosBtn").addEventListener("click", () => {
+  const s = segments.find(x=>x.id===selectedId) || segments[0];
+  sosZones.add(s.id);
+  const msg = `🆘 SOS — ${$("sosNeed").value} at ${s.name}. Flood risk ${s.risk_score} (${s.risk_level}), ` +
+    `water may reach ${s.forecast60} cm in 60 min. Persona: ${PERSONAS[persona].label}. ` +
+    `Please send help / contact me. (Sent via SafePaadhai AI demo)`;
+  $("sosOut").innerHTML = `<b>SOS ready &amp; zone boosted in authority queue:</b><br>${msg}` +
+    `<br><button id="copySos" class="small" style="margin-top:8px">📋 Copy SOS message</button>`;
+  const btn=$("copySos");
+  if(btn) btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(msg); btn.textContent="✅ Copied"; }
+    catch(e){ btn.textContent="Copy failed — long-press the text above"; }
+  });
+  refresh();
+});
+$("largeBtn").addEventListener("click", () => document.body.classList.toggle("large"));
+
+// Shortest-by-distance route, to prove how much risk the safe route removes
+function shortestRoute(start, goal){
+  const graph={}; segments.forEach(s=>graph[s.id]=[]);
+  for(const [a,b,km] of EDGES){ graph[a].push([b,km]); graph[b].push([a,km]); }
+  const dist={[start]:0}, prev={}, heap=[[0,start]];
+  while(heap.length){ heap.sort((x,y)=>x[0]-y[0]); const [d,n]=heap.shift();
+    if(n===goal) break; if(d>(dist[n]??Infinity)) continue;
+    for(const [nx,km] of graph[n]||[]){ const nd=d+km;
+      if(nd<(dist[nx]??Infinity)){ dist[nx]=nd; prev[nx]=n; heap.push([nd,nx]); } } }
+  if(!(goal in dist)) return null;
+  const path=[goal]; let n=goal; while(n!==start){ n=prev[n]; path.push(n); }
+  path.reverse();
+  const byId=Object.fromEntries(segments.map(s=>[s.id,s]));
+  return { path, distance_km:Math.round(dist[goal]*10)/10,
+           max_risk:Math.max(...path.map(id=>byId[id].risk_score)) };
+}
+
+// Guided 60-second judge demo
+let demoRunning=false;
+$("demoBtn").addEventListener("click", async () => {
+  if(demoRunning) return; demoRunning=true;
+  const cap=$("demoCaption"); cap.style.display="block";
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const say=t=>{ cap.innerHTML="🎤 <b>Judge demo:</b> "+t; };
+  const setScenario=name=>document.querySelector(`[data-scenario="${name}"]`)?.click();
+
+  say("Chennai gets city-level rain warnings — but nobody knows which street floods. Watch a Michaung-like burst hit south Chennai.");
+  setScenario("extreme"); await wait(2600);
+  say("Velachery turns critical. Every score explains itself: blocked drains × intense rain. No black box.");
+  showDetail("velachery"); await wait(3000);
+  say("One flood, many journeys. Switch to Elderly / Wheelchair — the same street becomes DO NOT GO, with a personal checklist.");
+  persona="elderly"; renderPersonas(); refresh(); await wait(3200);
+  say("One tap finds the nearest safe shelter and a route that avoids critical zones.");
+  nearestSafePoint(); await wait(3200);
+  say("A resident reports an open manhole — the street re-scores instantly for everyone.");
+  $("reportSeg").value="velachery"; $("reportHazard").value="open manhole"; $("reportBtn").click(); await wait(2800);
+  say("Alerts reach basic phones in Tamil, by SMS and voice. And authorities see where pumps go first — risk × who is exposed.");
+  if(lang==="en") $("langBtn").click();
+  document.querySelector(".queue")?.scrollIntoView({behavior:"smooth",block:"center"});
+  await wait(3400);
+  say("SafePaadhai AI: warnings don't save people. Decisions do. Thank you!");
+  await wait(2600);
+  cap.style.display="none"; demoRunning=false;
+});
+
+renderPersonas();
+refresh(); fillSelects(); showDetail("velachery");
+</script>
+</body>
+</html>

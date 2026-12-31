@@ -1,0 +1,173 @@
+# 🌊 SafePaadhai AI — Monsoon Safety OS for Everyone
+
+**One flood, many journeys.** A hyperlocal urban-flood intelligence system for
+Chennai that gives six kinds of people — student, elderly/wheelchair user,
+parent & child, delivery rider, ambulance crew and ward officer — different
+safety decisions for the same street.
+
+Built for **KAIROS 2027** (AWS Student Builder Group, Sathyabama Institute of
+Science and Technology, Chennai, 22–24 January 2027).
+
+## ▶️ Live application — run it in Chrome (anyone, no installation)
+
+### 👉 https://santhosh-vs22.github.io/SafePaadhai-AI/
+
+Open that link in Chrome (or any browser) on phone or computer. The demo
+runs entirely in the browser with clearly-labelled simulated sensor data.
+You can also open `index.html` / `OPEN-THIS-APP.html` from this repository.
+
+## 🖥️ Run the full stack locally
+```bash
+git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
+cd SafePaadhai-AI
+python3 ml/train_models.py   # train the ML models
+python3 run.py               # http://localhost:8000
+python3 -m unittest discover -s tests -v   # 28 tests
+```
+Demo logins: `officer@safepaadhai.demo / Officer@123` ·
+`citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
+
+## 🧰 Technology used
+| Layer | Technology |
+|---|---|
+| Frontend | HTML5, CSS3, vanilla JavaScript, SVG map, Web Speech API |
+| Backend | Python 3 standard library REST API (`http.server`) |
+| Database | SQLite (schema maps to PostgreSQL / DynamoDB) |
+| Authentication | PBKDF2-HMAC-SHA256, hashed session tokens, role-based access |
+| AI / ML | Logistic regression (flood-risk), Naive Bayes (hazard text), optional LLM alert polishing via env keys |
+| Algorithms | Dijkstra risk-weighted routing, explainable weighted risk engine |
+| Cloud (production) | AWS IoT Core, Lambda, DynamoDB, SageMaker, Bedrock, SNS, Amplify |
+| CI/CD | GitHub Actions (tests + GitHub Pages deploy) |
+
+## 📂 Repository structure
+```
+index.html / OPEN-THIS-APP.html   Browser demo (GitHub Pages)
+static/                           Frontend: index.html, app.js, styles.css
+app/                              Backend: server, db, auth, ml, risk engine, routing
+ml/train_models.py                ML training pipeline (+ model.json)
+data/                             Sample sensor data
+docs/                             Report, API docs, architecture, testing, Q&A
+aws/                              Lambda handler, SAM template, architecture notes
+scripts/                          Sensor simulator
+tests/                            28 automated tests
+```
+
+## ✨ Features
+Persona-personalised safety verdicts · Am-I-Safe with Tamil/English voice
+alerts · safest-route planning with risk-reduction proof · nearest safe
+shelter/hospital · SOS with authority-queue boost · citizen hazard reports
+with AI classification · officer acknowledge/resolve workflow · Tamil/English
+alerts · authority action queue (risk × who is exposed) · 60-second Judge Demo.
+
+## 🧠 AI honesty
+ML models are trained on documented **synthetic/authored data** (holdout:
+accuracy 0.9325, precision 0.7963, recall 0.5931, F1 0.6798, n=1200) and
+labelled as such everywhere. Sensor data in the demo is simulated.
+Production retrains on municipal/IMD history and ingests real sensors.
+
+## 📄 Documentation
+[Project report](docs/PROJECT_REPORT.md) · [API](docs/API.md) ·
+[Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING_REPORT.md) ·
+[Judge Q&A](docs/JUDGE_QA_32.md) · [3-min demo](docs/DEMO_3MIN.md) ·
+[Module guide](docs/MODULE_GUIDE.md) · [Audit](docs/AUDIT_AND_PLAN.md)
+
+---
+*Warnings don't save people. Decisions do.*
+
+
+---
+
+**KAIROS 2027 · AWS Student Builder Group, Sathyabama Institute of Science and Technology**
+
+SafePaadhai AI is a hyperlocal urban-flood intelligence system for Chennai.
+City-level rain warnings tell people *that* it will rain. SafePaadhai answers
+the questions people and authorities actually face:
+
+1. **Which streets** will flood, how deep, and in how many minutes?
+2. **Which route home** avoids flooded roads, underpasses and open manholes?
+3. **Where should pumps and rescue teams go first** — based on risk *and*
+   who is exposed (hospitals, schools, elderly and low-income housing)?
+4. **How do we warn everyone**, including people with basic phones, in Tamil
+   and English, even when connectivity is poor?
+
+## V3 — full engineering upgrade
+Backend REST API + SQLite database + authentication/roles + trained ML
+models (risk classifier + hazard text classifier) + 28 automated tests.
+Docs: `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
+`docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
+`docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
+
+```bash
+python3 ml/train_models.py   # train ML models (synthetic data, labelled)
+python3 run.py               # full app: http://localhost:8000
+python3 -m unittest discover -s tests -v   # 28 tests
+```
+Demo logins: officer@safepaadhai.demo / Officer@123 ·
+citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)
+
+## Open the app (easiest — one click)
+
+**Double-click `OPEN-THIS-APP.html`.** That's it. No Python, no server,
+no internet needed. It contains the full dashboard in a single file.
+
+## Run the full-stack demo (optional)
+
+Requires Python 3.10+. No third-party packages.
+
+```bash
+cd SafePaadhai-AI
+python3 run.py
+# open http://localhost:8000
+```
+
+**New in V2 (judge edition):** 6 personas (student, elderly/wheelchair,
+parent & child, delivery rider, ambulance, ward officer) get different
+safety verdicts for the same street; "Am I safe?" with voice alerts and
+large-text mode; nearest safe shelter/hospital; SOS that boosts your zone
+in the authority queue; route risk-reduction proof vs the shortest route;
+impact strip; and a one-click **▶ Judge Demo (60 sec)** guided tour.
+
+Try this demo flow:
+1. Click **🌀 Michaung-like burst** — watch south Chennai turn red.
+2. Click **Velachery** — see the score, the 60-minute depth forecast and *why*.
+3. Find the safest route **Semmancheri → Anna Nagar**.
+4. Report an **open manhole** in Velachery — the risk updates instantly.
+5. Toggle alerts to **தமிழ்** and read the SMS a resident would receive.
+6. Check the **Authority action queue** — where pumps go first, and why.
+
+Run tests:
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 scripts/simulate_sensors.py --burst
+```
+
+## What's inside
+
+| Path | What it is |
+|---|---|
+| `app/risk_engine.py` | Explainable 0–100 flood-risk scoring + depth forecast + action queue |
+| `app/routing.py` | Risk-weighted Dijkstra safe routing (refuses to fake a safe route) |
+| `app/alerts.py` | Tamil/English alert templates for SMS, IVR, push |
+| `app/data.py` | 17 Chennai demo zones + road graph (simulated sensors) |
+| `app/server.py` | Zero-dependency API + dashboard server |
+| `static/` | Live risk-map dashboard (HTML/CSS/JS) |
+| `aws/` | Lambda handler, SAM template, AWS architecture |
+| `tests/` | 8 unit tests |
+| `EXPLANATION.md` | Full project explanation + code walkthrough |
+| `PITCH_AND_QA.md` | 2-minute & 5-minute pitch scripts + judge Q&A |
+| `docs/` | Demo script + submission checklist |
+
+## Honesty box (say this to judges before they ask)
+- Demo sensor data is **simulated** and labelled as such.
+- The MVP risk model is an **explainable scoring engine**; production trains
+  a SageMaker model on historical waterlogging labels, keeping the explainable
+  engine as fallback/audit.
+- SafePaadhai **supports** official IMD/municipal warnings; it never replaces them.
+
+## AWS production architecture
+Sensors → **IoT Core** → **Lambda/Kinesis** → **DynamoDB + S3** →
+**SageMaker** (risk model) + **Bedrock** (alert drafting with guardrails) →
+**SNS/Pinpoint** (SMS/IVR/push) + **Amplify/CloudFront** dashboards,
+**Cognito** for ward officers, **CloudWatch** for sensor/model health.
+See `aws/architecture.md`.
