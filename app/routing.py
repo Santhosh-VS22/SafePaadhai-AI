@@ -58,6 +58,19 @@ def _dijkstra(graph: dict, start: str, goal: str):
     return list(reversed(path)), round(real_km[goal], 1), round(dist[goal], 2)
 
 
+def _gmaps_url(points: list[dict]) -> str:
+    """Google Maps directions link following the safe waypoints exactly."""
+    from urllib.parse import quote
+    origin = f"{points[0]['lat']},{points[0]['lng']}"
+    dest = f"{points[-1]['lat']},{points[-1]['lng']}"
+    mid = "|".join(f"{p['lat']},{p['lng']}" for p in points[1:-1])
+    url = (f"https://www.google.com/maps/dir/?api=1&origin={origin}"
+           f"&destination={dest}&travelmode=driving")
+    if mid:
+        url += f"&waypoints={quote(mid)}"
+    return url
+
+
 def safest_route(start: str, goal: str, scenario: dict,
                  extra_hazards: dict | None = None) -> dict:
     assessed = assess_all(scenario, extra_hazards)
@@ -87,7 +100,10 @@ def safest_route(start: str, goal: str, scenario: dict,
         "risk_weighted_cost": cost,
         "max_risk_on_route": max(by_id[p]["risk_score"] for p in path),
         "segments": [{"id": p, "name": by_id[p]["name"],
+                      "lat": by_id[p]["lat"], "lng": by_id[p]["lng"],
                       "risk_score": by_id[p]["risk_score"],
                       "risk_level": by_id[p]["risk_level"]} for p in path],
+        "waypoints": [{"lat": by_id[p]["lat"], "lng": by_id[p]["lng"]} for p in path],
+        "google_maps_url": _gmaps_url([by_id[p] for p in path]),
         "warning": warning,
     }
