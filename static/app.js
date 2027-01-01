@@ -549,6 +549,9 @@ $("demoBtn").addEventListener("click", async () => {
     $("leaveNowCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
     setWhatIf(60); await wait(3800);
     setWhatIf(0); await wait(900);
+    say("Ask in Tamil, get a decision in Tamil. Typed example here so the demo never depends on mic permission or hall noise.");
+    if (window.askVoiceExample) await askVoiceExample("வேளச்சேரி பாதுகாப்பா?", "ta");
+    await wait(3400);
     say("One tap finds the nearest safe shelter and a route that avoids critical zones.");
     $("safePointBtn").click(); await wait(3400);
     say("A resident describes a hazard in plain words — AI classifies it, saves it to the database, and the street re-scores for everyone.");

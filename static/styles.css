@@ -144,3 +144,14 @@ border-radius:10px;padding:9px 13px;font-weight:700;margin:8px 0}
 .whatif-box h3{margin:0 0 10px;font-size:16px}
 .whatif-box label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}
 .whatif-box b{color:var(--text)}
+
+/* ---- Voice assistant (Tamil + English) ---- */
+.voice-card{margin-top:18px}
+.voice-controls button.active{background:var(--teal);color:#04222b;font-weight:800}
+.voice-controls button.listening{background:var(--red);color:#fff}
+.voice-ask{margin-top:10px}
+.voice-ask input{flex:1;min-width:220px;background:#081b2f;color:var(--text);
+  border:1px solid #24557e;border-radius:10px;padding:11px 13px;font-size:15px}
+.voice-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.voice-chips button{border-radius:999px;font-size:13px}
+.voice-answer{font-size:17px;line-height:1.65;color:var(--text)}

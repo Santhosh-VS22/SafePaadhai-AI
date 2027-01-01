@@ -31,7 +31,7 @@
 </header>
 
 <nav class="mainnav" aria-label="Main">
-  <a href="#dashboard">Dashboard</a><a href="#leaveNowCard">⏱️ Leave-Now</a><a href="#geoCard">🗺️ Geo risk map</a><a href="#routeCard">Safe route</a>
+  <a href="#dashboard">Dashboard</a><a href="#leaveNowCard">⏱️ Leave-Now</a><a href="#voiceCard">🎙️ Voice</a><a href="#geoCard">🗺️ Geo risk map</a><a href="#routeCard">Safe route</a>
   <a href="#queueCard">Action queue</a><a href="#reportCard">Report hazard</a>
   <a href="#modelCard">AI model</a><a href="#feedbackCard">Feedback</a>
 </nav>
@@ -76,6 +76,36 @@
       and countdown recompute live. Base data is never changed; reset restores it.</p>
     </div>
   </div>
+</section>
+
+
+<section class="card voice-card" id="voiceCard" aria-label="Tamil and English voice assistant">
+  <h2>🎙️ Voice Assistant · குரல் உதவியாளர்</h2>
+  <p class="hint">Ask by voice or typing — answers use your persona, the Leave-Now
+  countdown and the safest route. Rule-based understanding (not an LLM);
+  simulated demo data, estimates only.</p>
+  <div class="row voice-controls">
+    <button id="voiceLangTa" type="button" class="active" aria-pressed="true">தமிழ்</button>
+    <button id="voiceLangEn" type="button" aria-pressed="false">English</button>
+    <button id="voiceMicBtn" type="button" class="primary">🎙️ Tap and speak</button>
+    <button id="voiceStopBtn" type="button">⏹️ Stop voice</button>
+  </div>
+  <div class="row voice-ask">
+    <label class="sr" for="voiceText">Ask SafePaadhai</label>
+    <input id="voiceText" type="text" maxlength="500" autocomplete="off"
+      placeholder="இங்கே தட்டச்சு செய்யுங்கள் — எ.கா. வேளச்சேரி பாதுகாப்பா?">
+    <button id="voiceAskBtn" type="button" class="primary">Ask</button>
+  </div>
+  <div class="voice-chips" aria-label="Example questions">
+    <button type="button" data-voice-lang="ta" data-voice-q="வேளச்சேரி பாதுகாப்பா?">வேளச்சேரி பாதுகாப்பா?</button>
+    <button type="button" data-voice-lang="ta" data-voice-q="வேளச்சேரியில் இருந்து எப்போது கிளம்ப வேண்டும்?">எப்போது கிளம்ப வேண்டும்?</button>
+    <button type="button" data-voice-lang="en" data-voice-q="Is Velachery safe for elderly?">Is Velachery safe for elderly?</button>
+    <button type="button" data-voice-lang="en" data-voice-q="Safe route to Anna Nagar">Safe route to Anna Nagar</button>
+    <button type="button" data-voice-lang="en" data-voice-q="What if 50 mm more rain falls in Velachery?">What if 50 mm more rain?</button>
+  </div>
+  <div id="voiceStatus" class="output" role="status"></div>
+  <div id="voiceTranscript" class="output"></div>
+  <div id="voiceReply" class="output" aria-live="polite">Tap the mic, type, or try an example above.</div>
 </section>
 
 <main id="dashboard">
@@ -276,6 +306,7 @@ SageMaker · Bedrock · SNS. Always follow official IMD / municipal advisories.<
 
 <div id="toasts" aria-live="polite"></div>
 <script src="offline.js"></script>
+<script src="voice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
