@@ -52,7 +52,9 @@ async function api(path, options = {}) {
   try {
     res = await fetch(path, { ...options, headers });
   } catch (e) {
-    throw new Error("Backend unreachable. Start it with: python3 run.py — or open OPEN-THIS-APP.html for the offline demo.");
+    const err = new Error("Backend unreachable. Start it with: python3 run.py — or open OPEN-THIS-APP.html for the offline demo.");
+    err.offline = true;  // caller may queue the submission on-device
+    throw err;
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -274,6 +276,7 @@ async function refresh() {
           `<div class="alert ${a.risk_level}">${a.message}</div>`).join("")
       : `<div class="alert">No alerts at this rainfall level.</div>`;
     renderReports(reportRes.reports);
+    if (window.SafeOffline) SafeOffline.saveState();
   } catch (e) {
     $("apiStatus").textContent = "● Backend offline";
     $("apiStatus").style.color = "#ff8fa3";
@@ -350,9 +353,14 @@ $("safePointBtn").addEventListener("click", async () => {
 $("sosForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   setBusy($("sosBtn"), true, "Sending…");
+  const sosPayload = { zone_id: selectedId || "velachery", need: $("sosNeed").value, persona };
+  if (!navigator.onLine && window.SafeOffline) {
+    SafeOffline.enqueue("sos", sosPayload);
+    $("sosOut").innerHTML = "📥 <b>You are offline — SOS queued on this device.</b> It will sync automatically when the connection returns. It has <b>not</b> been sent yet — if this is life-threatening, call emergency services directly.";
+    toast("SOS queued — will sync when online."); setBusy($("sosBtn"), false); return;
+  }
   try {
-    const res = await api("/api/sos", { method: "POST", body: JSON.stringify({
-      zone_id: selectedId || "velachery", need: $("sosNeed").value, persona }) });
+    const res = await api("/api/sos", { method: "POST", body: JSON.stringify(sosPayload) });
     $("sosOut").innerHTML = `<b>SOS saved (ID ${res.sos_id}) &amp; zone boosted in authority queue:</b><br>${res.message}
       <br><button id="copySos" class="small" style="margin-top:8px">📋 Copy SOS message</button>`;
     $("copySos").addEventListener("click", async () => {
@@ -360,7 +368,13 @@ $("sosForm").addEventListener("submit", async (e) => {
       catch { $("copySos").textContent = "Copy failed — long-press the text above"; }
     });
     toast("SOS sent and saved."); refresh();
-  } catch (err) { toast(err.message, "err"); $("sosOut").textContent = "⚠️ " + err.message; }
+  } catch (err) {
+    if (err.offline && window.SafeOffline) {
+      SafeOffline.enqueue("sos", sosPayload);
+      $("sosOut").innerHTML = "📥 <b>Backend unreachable — SOS queued on this device.</b> It will sync automatically when the connection returns. It has <b>not</b> been sent yet.";
+      toast("SOS queued — will sync when online.");
+    } else { toast(err.message, "err"); $("sosOut").textContent = "⚠️ " + err.message; }
+  }
   setBusy($("sosBtn"), false);
 });
 $("classifyBtn").addEventListener("click", async () => {
@@ -381,11 +395,17 @@ $("classifyBtn").addEventListener("click", async () => {
 $("reportForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   setBusy($("reportBtn"), true, "Submitting…");
+  const reportPayload = {
+    zone_id: $("reportSeg").value,
+    hazard: $("reportHazard").value || undefined,
+    description: $("reportText").value.trim() };
+  if (!navigator.onLine && window.SafeOffline) {
+    SafeOffline.enqueue("report", reportPayload);
+    $("reportOut").innerHTML = "📥 <b>You are offline — report queued on this device.</b> It will sync automatically when the connection returns.";
+    toast("Report queued — will sync when online."); setBusy($("reportBtn"), false); return;
+  }
   try {
-    const res = await api("/api/reports", { method: "POST", body: JSON.stringify({
-      zone_id: $("reportSeg").value,
-      hazard: $("reportHazard").value || undefined,
-      description: $("reportText").value.trim() }) });
+    const res = await api("/api/reports", { method: "POST", body: JSON.stringify(reportPayload) });
     $("reportOut").innerHTML =
       `✅ Report #${res.report_id} saved as <b>${res.hazard}</b>` +
       (res.ai_classification?.hazard
@@ -393,7 +413,13 @@ $("reportForm").addEventListener("submit", async (e) => {
       `. Risk updated for everyone.`;
     selectedId = $("reportSeg").value;
     toast("Report saved."); refresh();
-  } catch (err) { toast(err.message, "err"); $("reportOut").textContent = "⚠️ " + err.message; }
+  } catch (err) {
+    if (err.offline && window.SafeOffline) {
+      SafeOffline.enqueue("report", reportPayload);
+      $("reportOut").innerHTML = "📥 <b>Backend unreachable — report queued on this device.</b> It will sync automatically when the connection returns.";
+      toast("Report queued — will sync when online.");
+    } else { toast(err.message, "err"); $("reportOut").textContent = "⚠️ " + err.message; }
+  }
   setBusy($("reportBtn"), false);
 });
 $("feedbackForm").addEventListener("submit", async (e) => {
@@ -856,6 +882,7 @@ function initGeoMap() {
     const el = $("geoMap");
     if (!el) return resolve(false);
     if (!window.maplibregl) { geoFallbackList("MapLibre library did not load — check internet"); return resolve(false); }
+    if (!navigator.onLine) { geoFallbackList("you are offline — map tiles unavailable, last-saved risk data below"); return resolve(false); }
     geoSetStatus("Loading interactive geographical map…");
     try {
       geoMap = new maplibregl.Map({
@@ -1104,6 +1131,30 @@ initGeoControls();
 
 // ---- boot ----
 (async function boot() {
+  if (window.SafeOffline) {
+    SafeOffline.init({
+      standalone: false,
+      getState: () => ({ persona, selectedId, lang, whatIfRain,
+        rain: $("rain").value, tide: $("tide").value, block: $("block").value }),
+      syncItem: (item) => api(item.type === "sos" ? "/api/sos" : "/api/reports",
+        { method: "POST", body: JSON.stringify(item.payload) }),
+      onSynced: (n, left) => {
+        toast(`✅ ${n} queued item(s) synced to the server.` +
+          (left ? ` ${left} still waiting.` : ""));
+        refresh();
+      },
+    });
+    const saved = SafeOffline.loadState();
+    if (saved) {
+      if (PERSONAS[saved.persona]) persona = saved.persona;
+      if (saved.selectedId) selectedId = saved.selectedId;
+      if (saved.lang) lang = saved.lang;
+      if (saved.rain != null) $("rain").value = saved.rain;
+      if (saved.tide != null) $("tide").value = saved.tide;
+      if (saved.block != null) $("block").value = saved.block;
+      if (saved.whatIfRain) { whatIfRain = saved.whatIfRain; $("whatIfRain").value = saved.whatIfRain; }
+    }
+  }
   renderPersonas();
   if (token) {
     try {
@@ -1114,7 +1165,7 @@ initGeoControls();
   }
   renderAuth();
   await refresh();
-  if (segments.length) { fillSelects(); showDetail("velachery"); }
+  if (segments.length) { fillSelects(); showDetail(selectedId || "velachery"); }
   loadModel();
 })();
 
