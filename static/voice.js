@@ -193,7 +193,7 @@
   }
 
   // Local parser: mirrors app/voice_assistant.py for core questions.
-  function localAnswer(text, lang, who) {
+  function localAnswerImpl(text, lang, who) {
     const detected = findPersona(text);
     who = detected || who;
     const zones = findZones(text), intent = detectIntent(text);
@@ -239,6 +239,9 @@
     out.zone = { id: seg.id, name: seg.name, name_ta: ZONE_TAMIL[seg.id] };
     out.verdict = verdict; out.countdown_minutes = cd.minutes;
     out.leave_now_state = cd.state;
+    out.current_depth_cm = cd.cur;
+    out.forecast_60_min_cm = cd.f60;
+    out.safe_limit_cm = cd.limit;
     out.actions.push({ type: "select_zone", zone_id: zoneId });
 
     if (intent === "route") {
@@ -328,21 +331,171 @@
     return out;
   }
 
+
+  // Spoken text: displayed Tamil stays Tamil script; spoken_text is a
+  // template Tanglish fallback for devices with no Tamil TTS voice
+  // (Windows Chrome often has none -> ta-IN utterance fails silently).
+  const PERSONA_TANGLISH = { student: "maanavarkku", elderly: "periyavarkku",
+    parent: "petror matrum kuzhandhaikku", delivery: "delivery riderukku",
+    ambulance: "ambulancekku", officer: "ward adhikarikkku" };
+  const VERDICT_TANGLISH = { SAFE: "paadhukaappaanadhu",
+    CAUTION: "echarikkai, avasiyam endraal mattum sellungal",
+    DO_NOT_GO: "poga vendam", ACT: "nadavadikkai edukka vendum" };
+  function tanglishSpoken(r) {
+    if (r.intent === "sos")
+      return "Udanadi aabathu endraal 112 ku azhaikkavum. Piragu SOS " +
+        "pagudhiyil Send SOS azhuththavum. Naan innum edhayum anuppavillai.";
+    if (r.intent === "help" || r.intent === "unknown")
+      return "Vanakkam! Naan SafePaadhai kural udhaviyaalar. Ippadi " +
+        "kelungal: Velachery safe-a? Eppo kelambanum? Anna Nagar safe route sollu.";
+    const zone = r.zone?.name || "Velachery";
+    if (r.intent === "route" && r.route)
+      return "Kuraindha aabathu vazhi: " + r.route.names.join(", apram ") +
+        ". Sumaar " + r.route.distance_km + " kilometre, vazhiyil " +
+        "adhigapatcha aabathu " + r.route.max_risk_on_route +
+        ". Endha vazhiyum muzhumaiyaaga paadhukaappaanadhu endru urudhi seiya mudiyaadhu.";
+    if (r.intent === "safe_point" && r.safe_point)
+      return zone + "kku arugil sirandha paadhukaappaana idam: " +
+        r.safe_point.name + ". Sumaar " + r.safe_point.distance_km +
+        " kilometre. Idhu demo thagaval, selvadharku mun urudhi seiyungal.";
+    const cd = r.leave_now_state === "DO_NOT_GO"
+        ? "Erkanave ungal varambai thaandivittadhu, ippo poga vendam."
+      : r.leave_now_state === "SAFE_WINDOW"
+        ? "Adutha moonru mani nerathil ungal varambai thaandaadhu endru madhippidappadugiradhu."
+      : r.leave_now_state === "ACT_ON_QUEUE" ? "Nadavadikkai varisaiyai paarungal."
+      : r.countdown_minutes != null
+        ? "Sumaar " + r.countdown_minutes + " nimidangalukkul kelambungal." : "";
+    return (r.extra_rain_mm ? "Idhu plus " + r.extra_rain_mm +
+        " millimeter koodudhal mazhaikkaana simulation, neradi thagaval alla. " : "") +
+      zone + ": " + (PERSONA_TANGLISH[r.persona] || "ungalukku") + " " +
+      (VERDICT_TANGLISH[r.verdict] || "") + ". Thanneer ippo sumaar " +
+      r.current_depth_cm + " centimeter, arubadhu nimidangalil " +
+      r.forecast_60_min_cm + " centimeter aagalaam. " +
+      (r.safe_limit_cm ? "Ungal varambu sumaar " + r.safe_limit_cm + " centimeter. " : "") +
+      cd + " Idhu madhippeedu mattume, urudhi alla. " +
+      "Adhikaarappoorva echarikkaigalai pinpatrungal.";
+  }
+  function localAnswer(text, lang, who) {
+    const r = localAnswerImpl(text, lang, who);
+    if (r.reply_lang === "ta") {
+      r.spoken_text = tanglishSpoken(r); r.spoken_lang = "en-IN";
+    } else { r.spoken_text = r.reply_text; r.spoken_lang = "en-IN"; }
+    return r;
+  }
+
   function setStatus(msg) { const el = $v("voiceStatus"); if (el) el.textContent = msg; }
-  function speak(text, lang) {
+  // --- Speech output -------------------------------------------------
+  // Root causes of "voice not heard": (1) speak() ran after an async
+  // fetch, losing the click's user activation in some browsers;
+  // (2) getVoices() is async and often empty on first call; (3) many
+  // devices (Windows Chrome) have NO Tamil voice, so a ta-IN utterance
+  // fails silently; (4) cancel() immediately before speak() can cancel
+  // the new utterance in Chrome. Fixes: prime on the click itself,
+  // voiceschanged cache, Tanglish fallback spoken with an en-IN voice,
+  // a 🔊 Listen replay button on every answer (fresh user gesture),
+  // sentence chunking, resume() for Chrome's paused bug, and visible
+  // Speaking / finished / error status. Voice toggle defaults ON.
+  let voiceMuted = false, cachedVoices = [], lastAnswer = null, primed = false;
+  function refreshVoices() {
+    try { cachedVoices = speechSynthesis.getVoices() || []; } catch (e) {}
+    return cachedVoices;
+  }
+  if ("speechSynthesis" in window) {
+    refreshVoices();
+    speechSynthesis.addEventListener?.("voiceschanged", refreshVoices);
+    if ("onvoiceschanged" in speechSynthesis)
+      speechSynthesis.onvoiceschanged = refreshVoices;
+  }
+  function pickVoice(prefix) {
+    const voices = cachedVoices.length ? cachedVoices : refreshVoices();
+    return voices.find((v) => v.lang && v.lang.toLowerCase()
+      .startsWith(prefix)) || null;
+  }
+  function primeSpeech() {
+    // Call synchronously inside the click handler so the browser keeps
+    // speech unlocked for the answer that arrives after async work.
     try {
       if (!("speechSynthesis" in window)) return;
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === "ta" ? "ta-IN" : "en-IN";
-      u.rate = 0.95;
-      const voices = speechSynthesis.getVoices();
-      const match = voices.find((v) => v.lang && v.lang.toLowerCase()
-        .startsWith(lang === "ta" ? "ta" : "en"));
-      if (match) u.voice = match;
-      speechSynthesis.speak(u);
-    } catch (e) { /* reply text is already on screen */ }
+      speechSynthesis.resume();
+      refreshVoices();
+      if (!primed) {
+        primed = true;
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0; speechSynthesis.speak(u);
+      }
+    } catch (e) { /* text answer still shows */ }
   }
+  function speakChunks(text, langTag, voice, onDone) {
+    const chunks = String(text).replace(/(\d)\.(\d)/g, "$1<dot>$2")
+      .match(/[^.!?।]+[.!?।]?/g)?.map((c) => c.replaceAll("<dot>", ".")) || [text];
+    let i = 0, failed = false;
+    const next = () => {
+      if (i >= chunks.length) { if (!failed) onDone?.(null); return; }
+      const u = new SpeechSynthesisUtterance(chunks[i++].trim());
+      u.lang = langTag; u.rate = 0.95; if (voice) u.voice = voice;
+      u.onend = next;
+      u.onerror = (e) => {
+        if (e.error === "canceled" || e.error === "interrupted") return;
+        failed = true; onDone?.(e.error || "error");
+      };
+      speechSynthesis.speak(u);
+      speechSynthesis.resume(); // Chrome long-utterance paused bug
+    };
+    next();
+  }
+  function speakAnswer(answer) {
+    lastAnswer = answer;
+    const lang = answer.reply_lang || voiceLang;
+    if (voiceMuted) {
+      setStatus(lang === "ta" ? "🔇 குரல் அணைக்கப்பட்டுள்ளது — Voice ON அழுத்தவும்"
+                              : "🔇 Voice is OFF — tap Voice ON to hear answers");
+      return;
+    }
+    if (!("speechSynthesis" in window)) {
+      setStatus("🔇 This browser has no text-to-speech — text answer shown above.");
+      return;
+    }
+    let text, langTag, voice, note = "";
+    if (lang === "ta") {
+      const taVoice = pickVoice("ta");
+      if (taVoice) { text = answer.reply_text; langTag = "ta-IN"; voice = taVoice; }
+      else {
+        // No Tamil voice on this device: speak Tanglish with en-IN voice.
+        text = answer.spoken_text || tanglishSpoken(answer);
+        langTag = answer.spoken_lang || "en-IN";
+        voice = pickVoice("en");
+        note = "Tamil voice not found on this device — speaking Tanglish. " +
+          "Install a Tamil TTS voice or use English for native voice.";
+      }
+    } else {
+      text = answer.spoken_text || answer.reply_text;
+      langTag = answer.spoken_lang || "en-IN";
+      voice = pickVoice("en");
+    }
+    const start = () => {
+      setStatus((lang === "ta" ? "🔊 பேசுகிறேன்… " : "🔊 Speaking… ") + note);
+      speakChunks(text, langTag, voice, (err) => {
+        if (err && lang === "ta" && langTag === "ta-IN") {
+          // Tamil voice failed at runtime: fall back to Tanglish once.
+          setStatus("🔊 Tamil voice failed (" + err + ") — speaking Tanglish instead.");
+          speakChunks(answer.spoken_text || tanglishSpoken(answer),
+            "en-IN", pickVoice("en"), () => {});
+        } else if (err) {
+          setStatus("🔇 Voice error (" + err + ") — check sound is on, " +
+            "then tap 🔊 Listen / கேளுங்கள் to retry.");
+        } else {
+          setStatus((lang === "ta" ? "✅ குரல் முடிந்தது. " : "✅ Voice finished. ") + note);
+        }
+      });
+    };
+    try {
+      if (speechSynthesis.speaking || speechSynthesis.pending) {
+        speechSynthesis.cancel();
+        setTimeout(start, 80); // avoid Chrome cancel+speak race
+      } else start();
+    } catch (e) { setStatus("🔇 Voice error — text answer shown above."); }
+  }
+  window.speakVoiceAnswer = speakAnswer;
   function applyActions(actions) {
     for (const a of actions || []) {
       try {
@@ -374,6 +527,7 @@
     text = (text || "").trim();
     if (!text) return null;
     const lang = opts.lang || voiceLang;
+    primeSpeech(); // inside the user gesture, before any await
     $v("voiceTranscript").innerHTML = "🗣️ <b>" + esc(text) + "</b>";
     setStatus(lang === "ta" ? "யோசிக்கிறேன்…" : "Thinking…");
     // What-if: move the simulator first so on-device data matches the
@@ -399,13 +553,18 @@
         typeof persona !== "undefined" ? persona : "student");
       source = "on-device parser (backend unreachable or standalone)";
     }
+    lastAnswer = answer;
     $v("voiceReply").innerHTML =
       `<div class="voice-answer">${esc(answer.reply_text)}</div>` +
+      `<div class="row"><button type="button" id="voiceListenBtn" class="primary">` +
+      `🔊 Listen / கேளுங்கள்</button></div>` +
       `<div class="leave-note">Intent: ${esc(answer.intent)} · ${esc(source)} · ` +
       `rule-based parser, not an LLM · simulated demo data, estimate only.</div>`;
-    setStatus("");
+    $v("voiceListenBtn")?.addEventListener("click", () => {
+      primeSpeech(); speakAnswer(answer);
+    });
     applyActions(answer.actions);
-    if (opts.speak !== false) speak(answer.reply_text, answer.reply_lang || lang);
+    if (opts.speak !== false) speakAnswer(answer);
     return answer;
   }
   // Judge Demo uses a typed example (never live mic) — see demo scripts.
@@ -426,8 +585,16 @@
       ? "இங்கே தட்டச்சு செய்யுங்கள் — எ.கா. வேளச்சேரி பாதுகாப்பா?"
       : "Type here — e.g. Is Velachery safe?";
   }
-  $v("voiceLangTa")?.addEventListener("click", () => setVoiceLang("ta"));
-  $v("voiceLangEn")?.addEventListener("click", () => setVoiceLang("en"));
+  $v("voiceLangTa")?.addEventListener("click", () => { primeSpeech(); setVoiceLang("ta"); });
+  $v("voiceLangEn")?.addEventListener("click", () => { primeSpeech(); setVoiceLang("en"); });
+  $v("voiceMuteBtn")?.addEventListener("click", () => {
+    voiceMuted = !voiceMuted;
+    const b = $v("voiceMuteBtn");
+    b.textContent = voiceMuted ? "🔇 Voice OFF" : "🔊 Voice ON";
+    b.setAttribute("aria-pressed", String(!voiceMuted));
+    if (voiceMuted) { try { speechSynthesis.cancel(); } catch (e) {} }
+    else { primeSpeech(); if (lastAnswer) speakAnswer(lastAnswer); }
+  });
   $v("voiceAskBtn")?.addEventListener("click", () =>
     askVoice($v("voiceText").value));
   $v("voiceText")?.addEventListener("keydown", (e) => {
@@ -453,6 +620,7 @@
     setStatus("Voice input needs Chrome/Edge — typed questions and example chips below still work.");
   } else if (micBtn) {
     micBtn.addEventListener("click", () => {
+      primeSpeech();
       if (listening) { recognition?.stop(); return; }
       try { speechSynthesis.cancel(); } catch (e) {}
       recognition = new Recognition();
@@ -479,11 +647,11 @@
       };
       recognition.onerror = (event) => {
         const messages = {
-          "not-allowed": "Mic permission denied — allow the microphone, or type your question below.",
-          "service-not-allowed": "Speech service blocked — type your question below instead.",
-          "no-speech": "I did not hear anything — tap the mic and try again, closer to the phone.",
-          "audio-capture": "No microphone found — typed questions and chips still work.",
-          "network": "Speech recognition needs a network connection in this browser — typed questions still work offline.",
+          "not-allowed": "🎙️ Mic permission denied — allow the microphone in the browser, or type below. / மைக் அனுமதி மறுக்கப்பட்டது — browser-இல் அனுமதி கொடுங்கள், அல்லது கீழே தட்டச்சு செய்யுங்கள்.",
+          "service-not-allowed": "🎙️ Speech service blocked — type your question below. / குரல் சேவை தடுக்கப்பட்டது — கீழே தட்டச்சு செய்யுங்கள்.",
+          "no-speech": "🎙️ I did not hear anything — tap the mic and speak closer. / எதுவும் கேட்கவில்லை — மைக் அழுத்தி அருகில் பேசுங்கள்.",
+          "audio-capture": "🎙️ No microphone found — typed questions still work. / மைக் இல்லை — தட்டச்சு கேள்விகள் வேலை செய்யும்.",
+          "network": "🎙️ Speech recognition needs internet in this browser — typed questions work offline. / இந்த browser-இல் குரல் அறிதலுக்கு இணையம் வேண்டும் — தட்டச்சு கேள்விகள் offline-இலும் வேலை செய்யும்.",
         };
         setStatus(messages[event.error] ||
           "Voice input error (" + event.error + ") — typed questions still work.");

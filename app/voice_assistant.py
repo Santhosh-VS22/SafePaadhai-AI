@@ -253,7 +253,7 @@ def _nearest_safe_point(from_id, scenario, extra_hazards, safe_points):
     return best
 
 
-def answer_query(text: str, lang: str = "en", persona: str = "student",
+def _answer_query_impl(text: str, lang: str = "en", persona: str = "student",
                  scenario: dict | None = None, extra_hazards=None,
                  safe_points=None, current_zone: str | None = None) -> dict:
     """Answer one recognised question from the real engine data."""
@@ -415,3 +415,100 @@ def answer_query(text: str, lang: str = "en", persona: str = "student",
 
     base["reply_text"] = EXAMPLES[lang][0]
     return base
+
+
+# --- Spoken text -------------------------------------------------------
+# Displayed Tamil replies stay in Tamil script. For speech, many devices
+# (especially Windows Chrome) have NO Tamil TTS voice, so a ta-IN utterance
+# fails silently. spoken_text therefore carries a template-generated
+# Tanglish (romanised Tamil) version the frontend speaks with an en-IN
+# voice only when no Tamil voice exists on the device. It is generated
+# from the same structured fields as reply_text, never transliterated
+# arbitrary text.
+_PERSONA_TANGLISH_DATIVE = {
+    "student": "maanavarkku", "elderly": "periyavarkku",
+    "parent": "petror matrum kuzhandhaikku",
+    "delivery": "delivery riderukku", "ambulance": "ambulancekku",
+    "officer": "ward adhikarikkku",
+}
+_VERDICT_TANGLISH = {
+    "SAFE": "paadhukaappaanadhu",
+    "CAUTION": "echarikkai, avasiyam endraal mattum sellungal",
+    "DO_NOT_GO": "poga vendam",
+    "ACT": "nadavadikkai edukka vendum",
+}
+
+
+def _tanglish_spoken(r: dict) -> str:
+    intent = r.get("intent")
+    if intent == "sos":
+        return ("Udanadi aabathu endraal 112 ku azhaikkavum. Piragu indha "
+                "app il SOS pagudhiyil Send SOS azhuththavum. Naan innum "
+                "edhayum anuppavillai.")
+    if intent in ("help", "unknown"):
+        return ("Vanakkam! Naan SafePaadhai kural udhaviyaalar. Ippadi "
+                "kelungal: Velachery safe-a? Eppo kelambanum? Anna Nagar "
+                "safe route sollu.")
+    zone = (r.get("zone") or {}).get("name") or "Velachery"
+    if intent == "route" and r.get("route", {}).get("ok"):
+        route = r["route"]
+        names = ", apram ".join(route["names"])
+        return (f"Kuraindha aabathu vazhi: {names}. Sumaar "
+                f"{route['distance_km']} kilometre, vazhiyil adhigapatcha "
+                f"aabathu {route['max_risk_on_route']}. Endha vazhiyum "
+                f"muzhumaiyaaga paadhukaappaanadhu endru urudhi seiya "
+                f"mudiyaadhu.")
+    if intent == "safe_point" and r.get("safe_point"):
+        sp = r["safe_point"]
+        return (f"{zone}kku arugil sirandha paadhukaappaana idam: "
+                f"{sp['name']}, {sp['zone_name']} pagudhiyil. Sumaar "
+                f"{sp['distance_km']} kilometre. Idhu demo thagaval, "
+                f"selvadharku mun urudhi seiyungal.")
+    who = _PERSONA_TANGLISH_DATIVE.get(r.get("persona"), "ungalukku")
+    verdict = _VERDICT_TANGLISH.get(r.get("verdict"), "")
+    sim = (f"Idhu plus {_fmt(r['extra_rain_mm'])} millimeter koodudhal "
+           f"mazhaikkaana simulation, neradi thagaval alla. "
+           if r.get("extra_rain_mm") else "")
+    state, mins = r.get("leave_now_state"), r.get("countdown_minutes")
+    if state == "DO_NOT_GO":
+        cd = "Erkanave ungal varambai thaandivittadhu, ippo poga vendam."
+    elif state == "SAFE_WINDOW":
+        cd = ("Adutha moonru mani nerathil ungal varambai thaandaadhu "
+              "endru madhippidappadugiradhu.")
+    elif state == "ACT_ON_QUEUE":
+        cd = "Nadavadikkai varisaiyai paarungal."
+    elif mins is not None:
+        cd = f"Sumaar {mins} nimidangalukkul kelambungal."
+    else:
+        cd = ""
+    limit = r.get("safe_limit_cm")
+    limit_txt = f"Ungal varambu sumaar {limit} centimeter. " if limit else ""
+    return (f"{sim}{zone}: {who} {verdict}. Thanneer ippo sumaar "
+            f"{_fmt(r.get('current_depth_cm'))} centimeter, arubadhu "
+            f"nimidangalil {_fmt(r.get('forecast_60_min_cm'))} centimeter "
+            f"aagalaam. {limit_txt}{cd} Idhu madhippeedu mattume, urudhi "
+            f"alla. Adhikaarappoorva echarikkaigalai pinpatrungal.")
+
+
+def answer_query(text: str, lang: str = "en", persona: str = "student",
+                 scenario: dict | None = None, extra_hazards=None,
+                 safe_points=None, current_zone: str | None = None) -> dict:
+    """Answer + spoken_text/spoken_lang for browser text-to-speech.
+
+    English: spoken_text is the reply, spoken_lang en-IN. Tamil:
+    spoken_text is a Tanglish fallback to speak with an en-IN voice when
+    the device has no Tamil voice (frontend prefers reply_text with a
+    real ta-IN voice when one exists).
+    """
+    result = _answer_query_impl(text, lang, persona, scenario,
+                                extra_hazards, safe_points, current_zone)
+    if result.get("reply_lang") == "ta":
+        result["spoken_text"] = _tanglish_spoken(result)
+        result["spoken_lang"] = "en-IN"
+        result["spoken_note"] = ("Tanglish fallback for devices without a "
+                                 "Tamil TTS voice; displayed reply stays "
+                                 "in Tamil script.")
+    else:
+        result["spoken_text"] = result.get("reply_text", "")
+        result["spoken_lang"] = "en-IN"
+    return result

@@ -22,7 +22,7 @@ git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
 cd SafePaadhai-AI
 python3 ml/train_models.py   # train the ML models
 python3 run.py               # http://localhost:8000
-python3 -m unittest discover -s tests -v   # 94 tests
+python3 -m unittest discover -s tests -v   # 103 tests
 ```
 Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 `citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
@@ -49,7 +49,7 @@ data/                             Sample sensor data
 docs/                             Report, API docs, architecture, testing, Q&A
 aws/                              Lambda handler, SAM template, architecture notes
 scripts/                          Sensor simulator
-tests/                            94 automated tests
+tests/                            103 automated tests
 ```
 
 ## ✨ Features
@@ -100,6 +100,17 @@ though the app itself works offline). Typed questions and example chips
 always work without a mic; the Judge Demo uses a typed Tamil example so
 it never depends on hall noise or mic permission.
 
+**Voice not heard? Troubleshooting:** keep **🔊 Voice ON**, turn device
+sound up, and tap **🔊 Listen / கேளுங்கள்** under any answer to replay it.
+Many Windows Chrome installs have **no Tamil text-to-speech voice**, so a
+Tamil answer is then spoken in **Tanglish** (romanised Tamil, e.g.
+"Velachery: periyavarkku poga vendam") with an English voice, with an
+on-screen note — the displayed answer stays in Tamil script. For native
+Tamil voice install a Tamil TTS voice (Windows: Settings → Time &
+language → Speech → add Tamil; Android: Settings → Text-to-speech), or
+switch the assistant to English. Allow microphone permission for voice
+input; typed questions always work.
+
 ## 🧠 AI honesty
 ML models are trained on documented **synthetic/authored data** (holdout:
 accuracy 0.9325, precision 0.7963, recall 0.5931, F1 0.6798, n=1200) and
@@ -135,7 +146,7 @@ the questions people and authorities actually face:
 Backend REST API + SQLite database + authentication/roles + trained ML
 models (risk classifier + hazard text classifier) + geographical risk
 intelligence map (MapLibre/OSM, graph→map navigation, route comparison)
-+ 94 automated tests.
++ 103 automated tests.
 Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
 `docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
 `docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
@@ -143,7 +154,7 @@ Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_R
 ```bash
 python3 ml/train_models.py   # train ML models (synthetic data, labelled)
 python3 run.py               # full app: http://localhost:8000
-python3 -m unittest discover -s tests -v   # 94 tests
+python3 -m unittest discover -s tests -v   # 103 tests
 ```
 Demo logins: officer@safepaadhai.demo / Officer@123 ·
 citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)

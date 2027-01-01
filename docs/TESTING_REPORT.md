@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
 *Actual run: 1 January 2027 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 94 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA + 10 audit fixes + 15 voice assistant)
+## Result: 103 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA + 10 audit fixes + 15 voice assistant + 9 voice-audio fix)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
