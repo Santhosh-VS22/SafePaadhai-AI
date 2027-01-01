@@ -100,8 +100,10 @@ Rain + tide + water-level sensors + drain health + citizen reports
 - `architecture.md`: full AWS design and MVP-vs-production table.
 
 ### Tests
-8 unit tests verify score ranges, explainability, monotonicity (more rain /
-more blockage ⇒ more risk), queue ranking, routing and bilingual alerts:
+79 automated tests verify score ranges, explainability, monotonicity
+(more rain / more blockage ⇒ more risk), queue ranking, routing, bilingual
+alerts, backend/auth/ML, geo APIs, Leave-Now/What-if, offline/PWA and
+audit fixes (classifier low-confidence guard, OpenAPI, HEAD):
 `python3 -m unittest discover -s tests -v`
 
 ## 4. AWS architecture (why each service earns its place)

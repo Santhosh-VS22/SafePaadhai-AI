@@ -31,7 +31,7 @@ scales exactly when the storm hits. Warnings don't save people. Decisions do."
    ranked by risk and who is exposed — hospitals and vulnerable housing first."
 4. **Proof (25s):** "This is working today — live map, scenario simulator,
    safe routing, citizen reports that re-score a street instantly, bilingual
-   alerts, 8 passing tests. Demo data is simulated; the production design is
+   alerts, 79 passing tests. Demo data is simulated; the production design is
    IoT Core, Lambda, DynamoDB, SageMaker and SNS on AWS."
 5. **Close (15s):** "Warnings don't save people. Decisions do. SafePaadhai
    turns every warning into a decision — for residents, and for the city."

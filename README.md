@@ -22,7 +22,7 @@ git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
 cd SafePaadhai-AI
 python3 ml/train_models.py   # train the ML models
 python3 run.py               # http://localhost:8000
-python3 -m unittest discover -s tests -v   # 69 tests
+python3 -m unittest discover -s tests -v   # 79 tests
 ```
 Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 `citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
@@ -49,7 +49,7 @@ data/                             Sample sensor data
 docs/                             Report, API docs, architecture, testing, Q&A
 aws/                              Lambda handler, SAM template, architecture notes
 scripts/                          Sensor simulator
-tests/                            69 automated tests
+tests/                            79 automated tests
 ```
 
 ## ✨ Features
@@ -115,7 +115,7 @@ the questions people and authorities actually face:
 Backend REST API + SQLite database + authentication/roles + trained ML
 models (risk classifier + hazard text classifier) + geographical risk
 intelligence map (MapLibre/OSM, graph→map navigation, route comparison)
-+ 69 automated tests.
++ 79 automated tests.
 Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
 `docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
 `docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
@@ -123,7 +123,7 @@ Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_R
 ```bash
 python3 ml/train_models.py   # train ML models (synthetic data, labelled)
 python3 run.py               # full app: http://localhost:8000
-python3 -m unittest discover -s tests -v   # 69 tests
+python3 -m unittest discover -s tests -v   # 79 tests
 ```
 Demo logins: officer@safepaadhai.demo / Officer@123 ·
 citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)
