@@ -23,6 +23,10 @@ import urllib.request
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "ml" / "model.json"
+# Below this, the classifier is guessing: callers must ask the user to
+# confirm the hazard instead of silently saving the guess.
+LOW_CONFIDENCE_THRESHOLD = 0.35
+TOKEN_SYNONYMS = {"waterlogging": "waterlogged", "waterlog": "waterlogged"}
 _model_cache: dict | None = None
 
 
@@ -70,9 +74,12 @@ def classify_hazard_text(text: str) -> dict:
     if not model:
         return {"available": False, "reason": "model.json missing"}
     nb = model["hazard_model"]
-    tokens = re.findall(r"[a-z]+", (text or "").lower())
+    tokens = [TOKEN_SYNONYMS.get(tok, tok)
+              for tok in re.findall(r"[a-z]+", (text or "").lower())]
     if not tokens:
         return {"available": True, "hazard": None, "confidence": 0.0,
+                "low_confidence": True, "needs_confirmation": True,
+                "suggested_action": "choose the hazard manually",
                 "reason": "no recognisable words"}
     scores = {}
     for cls in nb["classes"]:
@@ -84,8 +91,13 @@ def classify_hazard_text(text: str) -> dict:
     best = max(scores, key=scores.get)
     peak = max(scores.values())
     exps = {c: math.exp(s - peak) for c, s in scores.items()}
-    return {"available": True, "hazard": best,
-            "confidence": round(exps[best] / sum(exps.values()), 4)}
+    confidence = round(exps[best] / sum(exps.values()), 4)
+    low = confidence < LOW_CONFIDENCE_THRESHOLD
+    return {"available": True, "hazard": best, "confidence": confidence,
+            "low_confidence": low, "needs_confirmation": low,
+            "suggested_action": ("low confidence — please confirm the hazard "
+                                 "manually before submitting" if low else
+                                 "you can change it before submitting")}
 
 
 def model_card() -> dict:

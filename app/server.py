@@ -90,6 +90,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self._security_headers()
         self.end_headers()
+        if getattr(self, "_head_only", False):
+            return
         self.wfile.write(body)
 
     def _security_headers(self):
@@ -172,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._dispatch("GET")
 
+    def do_HEAD(self):
+        # Same routing/headers as GET, body suppressed (uptime checkers).
+        self._dispatch("HEAD")
+
     def do_POST(self):
         self._dispatch("POST")
 
@@ -179,6 +185,9 @@ class Handler(BaseHTTPRequestHandler):
         self._dispatch("PATCH")
 
     def _dispatch(self, method: str):
+        self._head_only = method == "HEAD"
+        if self._head_only:
+            method = "GET"
         if self._rate_limited():
             return self._error(ApiError(429, "rate_limited", "Too many requests, slow down"))
         parsed = urlparse(self.path)
@@ -234,7 +243,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Service-Worker-Allowed", "/")
         self._security_headers()
         self.end_headers()
-        self.wfile.write(body)
+        if not getattr(self, "_head_only", False):
+            self.wfile.write(body)
 
     # ------------------------------------------------------------ API
     def _api(self, method, path, query, conn):
@@ -444,6 +454,15 @@ class Handler(BaseHTTPRequestHandler):
             zone_id = self._zone(payload)
             description = optional_str(payload, "description", 1000)
             ai = classify_hazard_text(description) if description else {"hazard": None}
+            if not payload.get("hazard") and ai.get("low_confidence"):
+                # Never silently save a guessed hazard: make the user
+                # confirm it manually (the guess is still returned by
+                # /api/classify so the UI can show it as a suggestion).
+                raise ValidationError(
+                    "hazard",
+                    "AI classification confidence is low "
+                    f"({round((ai.get('confidence') or 0) * 100)}%) — "
+                    "please choose the hazard manually to confirm it")
             hazard = payload.get("hazard") or ai.get("hazard")
             if hazard not in HAZARDS:
                 raise ValidationError(
@@ -554,11 +573,53 @@ OPENAPI = {
         "/api/safe-points": {"get": {"summary": "Shelters and hospitals"}},
         "/api/auth/register": {"post": {"summary": "Create citizen account"}},
         "/api/auth/login": {"post": {"summary": "Login, returns bearer token"}},
+        "/api/auth/me": {"get": {
+            "summary": "Current user from bearer credential",
+            "security": [{"bearerAuth": []}],
+            "responses": {"200": {"description": "Logged-in user"},
+                          "401": {"description": "Login required"}}}},
+        "/api/auth/logout": {"post": {
+            "summary": "Revoke the current session",
+            "security": [{"bearerAuth": []}],
+            "responses": {"200": {"description": "Logged out"}}}},
+        "/api/reports/{id}": {"patch": {
+            "summary": "Update report status (officer/admin only)",
+            "security": [{"bearerAuth": []}],
+            "parameters": [{"name": "id", "in": "path", "required": True,
+                            "schema": {"type": "integer"}}],
+            "requestBody": {"required": True, "content": {"application/json": {
+                "schema": {"type": "object", "required": ["status"],
+                           "properties": {"status": {
+                               "type": "string",
+                               "enum": ["open", "acknowledged", "resolved"]}}}}}},
+            "responses": {"200": {"description": "Updated id + status"},
+                          "401": {"description": "Login required"},
+                          "403": {"description": "Officer/admin role required"},
+                          "404": {"description": "Report not found"}}}},
+        "/api/sos/{id}": {"patch": {
+            "summary": "Update SOS status (officer/admin only)",
+            "security": [{"bearerAuth": []}],
+            "parameters": [{"name": "id", "in": "path", "required": True,
+                            "schema": {"type": "integer"}}],
+            "requestBody": {"required": True, "content": {"application/json": {
+                "schema": {"type": "object", "required": ["status"],
+                           "properties": {"status": {
+                               "type": "string",
+                               "enum": ["open", "acknowledged", "resolved"]}}}}}},
+            "responses": {"200": {"description": "Updated id + status"},
+                          "401": {"description": "Login required"},
+                          "403": {"description": "Officer/admin role required"},
+                          "404": {"description": "SOS not found"}}}},
         "/api/reports": {"get": {"summary": "List reports"},
                          "post": {"summary": "Create report (AI classifies description)"}},
         "/api/classify": {"post": {"summary": "AI hazard classification of free text"}},
         "/api/sos": {"post": {"summary": "Create SOS"},
-                     "get": {"summary": "List SOS (officer only)"}},
+                     "get": {"summary": "List SOS (officer/admin only)",
+                             "security": [{"bearerAuth": []}],
+                             "responses": {
+                                 "200": {"description": "SOS list, newest first"},
+                                 "401": {"description": "Login required"},
+                                 "403": {"description": "Officer/admin role required"}}}},
         "/api/predict": {"post": {"summary": "Explainable + ML risk for a zone"}},
         "/api/sensors/ingest": {"post": {"summary": "IoT sensor ingest (X-Device-Key)"}},
         "/api/feedback": {"post": {"summary": "Submit feedback"}},
@@ -573,6 +634,9 @@ OPENAPI = {
         "/api/leave-now": {"get": {"summary": "Leave-Now countdown for zone+persona (zone,persona,extra_rain_mm,extra_blockage_pct); estimate from simulated trend, not a guarantee"}},
         "/api/what-if": {"get": {"summary": "What-if rain simulator: all zones recomputed with extra_rain_mm on top of scenario (persona,extra_rain_mm,extra_blockage_pct); labelled SIMULATION, not live data"}},
     },
+    "components": {"securitySchemes": {"bearerAuth": {
+        "type": "http", "scheme": "bearer",
+        "description": "Session credential from /api/auth/login or /register"}}},
 }
 
 
