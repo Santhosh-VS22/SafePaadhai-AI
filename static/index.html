@@ -27,7 +27,7 @@
 </header>
 
 <nav class="mainnav" aria-label="Main">
-  <a href="#dashboard">Dashboard</a><a href="#geoCard">🗺️ Geo risk map</a><a href="#routeCard">Safe route</a>
+  <a href="#dashboard">Dashboard</a><a href="#leaveNowCard">⏱️ Leave-Now</a><a href="#geoCard">🗺️ Geo risk map</a><a href="#routeCard">Safe route</a>
   <a href="#queueCard">Action queue</a><a href="#reportCard">Report hazard</a>
   <a href="#modelCard">AI model</a><a href="#feedbackCard">Feedback</a>
 </nav>
@@ -51,6 +51,27 @@
     <input id="tide" type="range" min="0" max="18" value="9"></label>
   <label>Extra drain blockage <b id="blockVal">0%</b>
     <input id="block" type="range" min="0" max="40" value="0"></label>
+</section>
+
+<section class="card leave-card" id="leaveNowCard" aria-label="Leave-Now countdown and what-if rain simulator">
+  <div class="leave-grid">
+    <div>
+      <h2>⏱️ Leave Now or Wait?</h2>
+      <div id="whatIfBanner" class="whatif-banner hidden" role="alert">🧪 SIMULATION — what-if scenario, not live data</div>
+      <div id="leaveNowOut" class="output">Pick your persona and tap a zone — we estimate how long before water crosses your safe limit.</div>
+    </div>
+    <div class="whatif-box">
+      <h3>🌧️ What-if rain simulator</h3>
+      <label>Extra rain in the next hour <b id="whatIfVal">+0 mm</b>
+        <input id="whatIfRain" type="range" min="0" max="100" step="5" value="0"
+               aria-label="Extra rainfall in millimetres"></label>
+      <div class="row" style="margin-top:8px">
+        <button id="whatIfReset" type="button">↺ Reset simulation</button>
+      </div>
+      <p class="hint">Drag to ask “what if 50 mm more rain falls?” — the map, verdicts
+      and countdown recompute live. Base data is never changed; reset restores it.</p>
+    </div>
+  </div>
 </section>
 
 <main id="dashboard">
