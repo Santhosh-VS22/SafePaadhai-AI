@@ -14,7 +14,7 @@
 | `ml/train_models.py` | Training pipeline | Synthetic generation, logistic regression, Naive Bayes, holdout metrics |
 | `static/` | Responsive dashboard | Personas, Judge Demo, auth UI, toasts, loading/error states |
 | `aws/` | Production deployment sketch | Lambda handler, SAM template, architecture |
-| `tests/` | 28 automated tests | Core, API, DB, auth, ML, invalid inputs |
+| `tests/` | 79 automated tests | Core, API, DB, auth, ML, geo, Leave-Now/What-if, offline, audit fixes |
 
 ## Frontend → backend workflow
 Browser → REST (Bearer token if logged in) → validation → role check →

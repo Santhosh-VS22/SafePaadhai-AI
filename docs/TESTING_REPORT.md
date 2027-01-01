@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
 *Actual run: 1 January 2027 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 69 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA)
+## Result: 79 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA + 10 audit fixes)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
@@ -95,3 +95,15 @@ OSM/CARTO/Esri tile URLs verified reachable (HTTP 200).
 No real sensor hardware connected yet; ML trained on synthetic/authored
 data; voice alert depends on device speech synthesis; SQLite is the
 hackathon database (schema maps to PostgreSQL/DynamoDB for production).
+
+### Verification-audit fixes (tests/test_audit_fixes.py)
+- "waterlogging near station" now classifies as waterlogging (was
+  electrical hazard at 20.7% — the category word itself was unseen in
+  training); existing English + transliterated-Tamil phrases unchanged
+- Vague descriptions are flagged `low_confidence`/`needs_confirmation`;
+  a report relying on a low-confidence AI guess is rejected (400,
+  field=hazard) until the user confirms the hazard manually — the same
+  report with a manually chosen hazard saves (201)
+- OpenAPI documents /api/auth/me, /api/auth/logout, GET /api/sos and
+  PATCH /api/reports/{id} + /api/sos/{id} with bearer auth + 401/403
+- HEAD returns GET headers with no body (health, static, 404 route)

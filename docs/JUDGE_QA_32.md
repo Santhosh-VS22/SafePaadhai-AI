@@ -79,7 +79,7 @@ Yes: same engine, local zones/drains/languages. Mumbai, Kochi, Vizag are natural
 Backend, DB layer, auth, validation, ML training/inference, routing, frontend — all hand-built on Python/JS standard libraries. No copied template.
 
 **27. How many tests and what do they cover?**
-28 automated tests: core logic, auth, DB persistence, API errors, ML behaviour, sensor ingest, officer workflow. Actual report in docs.
+79 automated tests: core logic, auth, DB persistence, API errors, ML behaviour (incl. low-confidence classifier guard), sensor ingest, officer workflow, geo APIs, Leave-Now/What-if, offline/PWA. Actual report in docs/TESTING_REPORT.md.
 
 **28. What breaks first at scale?**
 SQLite writes and single-process server. Migration path: PostgreSQL/DynamoDB + Lambda/API Gateway, already sketched in aws/.

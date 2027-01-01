@@ -43,7 +43,7 @@ explainability and serverless cost shape (idle ≈ free, scales in storms).
 AI: (1) logistic-regression flood-risk classifier (probability a street
 becomes impassable in ~60 min), trained on documented synthetic data
 with holdout metrics in TESTING_REPORT.md; (2) Naive Bayes hazard text
-classifier (English + transliterated Tamil); (3) optional LLM alert
+classifier (English + transliterated Tamil; low-confidence guesses are flagged and must be confirmed manually, never silently saved); (3) optional LLM alert
 polishing behind environment-variable keys with template fallback.
 Not AI: Dijkstra routing, persona thresholds, action-queue formula,
 approved alert templates, explainable weighted risk score. Simulated
@@ -58,11 +58,16 @@ mobile apps, live IMD integration, hardware fleet — roadmap items.
 ## 7. Development milestones (actual)
 V1 risk engine + routing + alerts + dashboard → V2 personas, Am-I-Safe,
 SOS, safe points, Judge Demo, one-click/hosted app → V3 audit, SQLite,
-auth/roles, validation, trained ML models, API docs, 28 tests,
-17-slide deck. Registration deadline 5 Jan 2027; event 22–24 Jan 2027.
+auth/roles, validation, trained ML models, API docs → geographical
+risk intelligence (MapLibre/OSM graph-to-map, 7 geo APIs, route proof)
+→ Leave-Now countdown + What-if rain simulator → offline mode
+(installable PWA, SOS/report queue-sync, SMS fallback in hosted app).
+Current state (1 Jan 2027): 79 tests passing, 7-slide deck (last slide
+Conclusion, no images), live GitHub Pages app + hosted app.
+Registration deadline 5 Jan 2027; event 22–24 Jan 2027.
 
 ## 8. Debugging & testing
-See TESTING_REPORT.md (28 passing tests, actual run). Notable fixes:
+See TESTING_REPORT.md (79 passing tests, actual run). Notable fixes:
 app not opening without a server → one-click standalone + hosted app;
 duplicate </style> breaking V2 styles → fixed and re-tested; ML recall
 too low at 0.5 threshold → class weighting + train-chosen threshold.

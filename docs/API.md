@@ -19,7 +19,7 @@ Auth: `Authorization: Bearer <token>` from register/login. Errors are structured
 | POST | `/api/auth/logout` | Bearer | Revoke session |
 | GET/POST | `/api/reports` | optional | List / create report; AI classifies `description` |
 | PATCH | `/api/reports/{id}` | officer/admin | Acknowledge / resolve (audit-logged) |
-| POST | `/api/classify` | – | AI hazard classification of free text |
+| POST | `/api/classify` | – | AI hazard classification of free text; `low_confidence`/`needs_confirmation` flag below 35% — a report relying on a low-confidence guess is rejected until the hazard is chosen manually |
 | POST/GET | `/api/sos` | optional / officer | Create SOS / list SOS |
 | PATCH | `/api/sos/{id}` | officer/admin | Update SOS status |
 | POST | `/api/predict` | – | Explainable + ML risk for one zone |
