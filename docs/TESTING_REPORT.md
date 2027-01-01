@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
 *Actual run: 1 January 2027 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 79 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA + 10 audit fixes)
+## Result: 94 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA + 10 audit fixes + 15 voice assistant)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
@@ -68,6 +68,21 @@ place rejected; Tamil + English alerts; alert level filtering.
   (application/manifest+json), icons; CSP allows worker/manifest
 - Queue logic also simulated in Node: dedupe, offline pill, failed
   sync stays queued with attempt count, retry syncs, state restore
+
+### Tamil + English voice assistant (tests/test_voice_assistant.py)
+- Intents: safety (English / Tamil script / transliterated), countdown,
+  route (destination-only + two-zone Tamil), safe point, what-if
+  (EN + Tamil, SIMULATION-labelled, countdown 225 → 60 min at +50 mm),
+  SOS guidance (112, never claims sent), help + unknown fallback examples
+- Persona detection overrides UI persona (elderly DO_NOT_GO vs student
+  CAUTION, same street); replies contain actual verdict/depth/countdown
+- API: EN + TA 200s; empty text / bad lang / bad persona / bad zone →
+  structured 400 with field name; OpenAPI lists /api/voice/query
+- Frontend: both builds carry the voice card + chips; static loads
+  voice.js, standalone inlines it verbatim; mic-denied + unsupported
+  states present; typed Judge-Demo step (no live mic)
+- On-device parser also simulated in Node (Tamil safety, elderly
+  contrast, route, safe point) with DOM stubs
 
 ### ML evaluation (holdout, SYNTHETIC data — not real-world accuracy)
 - Holdout size: 1200 · Accuracy: 0.9325 ·

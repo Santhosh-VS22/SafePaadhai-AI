@@ -62,12 +62,12 @@ auth/roles, validation, trained ML models, API docs → geographical
 risk intelligence (MapLibre/OSM graph-to-map, 7 geo APIs, route proof)
 → Leave-Now countdown + What-if rain simulator → offline mode
 (installable PWA, SOS/report queue-sync, SMS fallback in hosted app).
-Current state (1 Jan 2027): 79 tests passing, 7-slide deck (last slide
+Current state (1 Jan 2027): 94 tests passing, 7-slide deck (last slide
 Conclusion, no images), live GitHub Pages app + hosted app.
 Registration deadline 5 Jan 2027; event 22–24 Jan 2027.
 
 ## 8. Debugging & testing
-See TESTING_REPORT.md (79 passing tests, actual run). Notable fixes:
+See TESTING_REPORT.md (94 passing tests, actual run). Notable fixes:
 app not opening without a server → one-click standalone + hosted app;
 duplicate </style> breaking V2 styles → fixed and re-tested; ML recall
 too low at 0.5 threshold → class weighting + train-chosen threshold.

@@ -17,7 +17,13 @@ open." Drag the What-if slider to +60 mm — "SIMULATION, clearly
 labelled — and now the countdown appears: leave within the hour. For
 an elderly resident it was DO NOT GO all along." Reset the slider.
 
-**1:50–2:10 Route + safe point.** Safest route Semmancheri → Anna Nagar
+**1:50–2:05 Voice assistant (typed chip, no mic risk).** Tap the Tamil
+example chip “வேளச்சேரி பாதுகாப்பா?” — spoken Tamil decision back, from
+the same engine. "Ask in Tamil, get a decision in Tamil. Rule-based
+understanding, honest about it — and it works by typing when the hall
+is noisy." (Live mic optional if the venue is quiet.)
+
+**2:05–2:20 Route + safe point.** Safest route Semmancheri → Anna Nagar
 with risk proof; nearest safe shelter routing.
 
 **2:00–2:35 Citizen + officer loop.** Type "manhole cover missing…",

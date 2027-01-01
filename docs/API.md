@@ -19,6 +19,7 @@ Auth: `Authorization: Bearer <token>` from register/login. Errors are structured
 | POST | `/api/auth/logout` | Bearer | Revoke session |
 | GET/POST | `/api/reports` | optional | List / create report; AI classifies `description` |
 | PATCH | `/api/reports/{id}` | officer/admin | Acknowledge / resolve (audit-logged) |
+| POST | `/api/voice/query` | – | Tamil/English voice-assistant query `{text, lang: en|ta, persona?, zone_id?}` → `{intent, zone, persona, verdict, countdown_minutes, reply_text, reply_lang, actions}`. Rule-based intent parser (not an LLM): safety, countdown, route, safe point, what-if, SOS guidance (directs to 112, never claims sent), help/unknown fallback with examples. Invalid lang/persona/zone or empty text → structured 400 |
 | POST | `/api/classify` | – | AI hazard classification of free text; `low_confidence`/`needs_confirmation` flag below 35% — a report relying on a low-confidence guess is rejected until the hazard is chosen manually |
 | POST/GET | `/api/sos` | optional / officer | Create SOS / list SOS |
 | PATCH | `/api/sos/{id}` | officer/admin | Update SOS status |
@@ -63,3 +64,14 @@ Rate limit: 180 requests/min/IP. Body cap: 64 KB. Secrets via environment:
 `SAFEPAADHAI_RAINFALL_API_KEY` (optional live-data feeds; demo-labelled until set,
 failures fall back gracefully). Geo endpoints accept the same scenario params as
 `/api/segments`. See `docs/GEO_RISK_INTELLIGENCE.md`.
+
+Example — Voice assistant (Tamil safety + English route):
+```bash
+curl -X POST localhost:8000/api/voice/query -H 'Content-Type: application/json' \
+  -d '{"text":"வேளச்சேரி பாதுகாப்பா?","lang":"ta","persona":"student"}'
+# {"ok":true,"intent":"safety","verdict":"CAUTION","countdown_minutes":225,
+#  "reply_text":"வேளச்சேரி: மாணவருக்கு எச்சரிக்கை ...","reply_lang":"ta", ...}
+curl -X POST localhost:8000/api/voice/query -H 'Content-Type: application/json' \
+  -d '{"text":"Safe route to Anna Nagar","lang":"en","zone_id":"semmancheri"}'
+# {"ok":true,"intent":"route","route":{... "max_risk_on_route":60.9 ...}}
+```
