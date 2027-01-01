@@ -22,7 +22,7 @@ git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
 cd SafePaadhai-AI
 python3 ml/train_models.py   # train the ML models
 python3 run.py               # http://localhost:8000
-python3 -m unittest discover -s tests -v   # 58 tests
+python3 -m unittest discover -s tests -v   # 69 tests
 ```
 Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 `citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
@@ -49,7 +49,7 @@ data/                             Sample sensor data
 docs/                             Report, API docs, architecture, testing, Q&A
 aws/                              Lambda handler, SAM template, architecture notes
 scripts/                          Sensor simulator
-tests/                            58 automated tests
+tests/                            69 automated tests
 ```
 
 ## ✨ Features
@@ -62,7 +62,23 @@ with AI classification · officer acknowledge/resolve workflow · Tamil/English
 alerts · authority action queue (risk × who is exposed) · **Leave-Now countdown**
 (minutes until water crosses *your* persona limit — estimate, not a guarantee) ·
 **What-if rain simulator** (drag +0–100 mm extra rain; map/verdicts/countdown
-recompute live, labelled SIMULATION, base data never mutated) · 60-second Judge Demo.
+recompute live, labelled SIMULATION, base data never mutated) ·
+**Offline mode (PWA)** — installable; verdicts/countdown/what-if keep
+working with no network on last-saved data (timestamp shown, never
+called live); SOS/reports queue on-device and sync on reconnect ·
+60-second Judge Demo.
+
+## 📴 Offline mode — try it
+Open the live app once while online (the service worker saves it on
+your device; use **Install app** if offered). Then switch on airplane
+mode / DevTools → Network → Offline and reload: the app still opens,
+the pill says *"You are offline — showing last saved data from HH:MM"*,
+and persona verdicts, the Leave-Now countdown and the what-if slider
+all keep working on-device. Send an SOS or hazard report offline — it
+is queued visibly on the device (never claimed as sent) and syncs
+automatically when the connection returns (full-stack build; the
+standalone demo keeps it labelled "saved on this device"). Unviewed
+map tiles may be unavailable offline — the location list still works.
 
 ## 🧠 AI honesty
 ML models are trained on documented **synthetic/authored data** (holdout:
@@ -99,7 +115,7 @@ the questions people and authorities actually face:
 Backend REST API + SQLite database + authentication/roles + trained ML
 models (risk classifier + hazard text classifier) + geographical risk
 intelligence map (MapLibre/OSM, graph→map navigation, route comparison)
-+ 58 automated tests.
++ 69 automated tests.
 Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
 `docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
 `docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
@@ -107,7 +123,7 @@ Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_R
 ```bash
 python3 ml/train_models.py   # train ML models (synthetic data, labelled)
 python3 run.py               # full app: http://localhost:8000
-python3 -m unittest discover -s tests -v   # 58 tests
+python3 -m unittest discover -s tests -v   # 69 tests
 ```
 Demo logins: officer@safepaadhai.demo / Officer@123 ·
 citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)

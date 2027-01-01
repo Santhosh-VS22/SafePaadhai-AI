@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#06121f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>SafePaadhai AI — Hyperlocal Flood Intelligence</title>
 <style>:root{--bg:#06121f;--card:#0b1e33;--card2:#0e2742;--text:#eaf4ff;--muted:#9db8d2;
 --teal:#19c2c2;--amber:#ffb020;--orange:#ff7a1a;--red:#ff3b57;--green:#2ed573}
@@ -538,6 +542,7 @@ function refresh(){
     : `<div class="alert">No alerts at this rainfall level.</div>`;
   if (typeof renderImpact==="function") renderImpact();
   if (typeof renderAmISafe==="function") renderAmISafe();
+  if (window.SafeOffline) SafeOffline.saveState();
 }
 function fillSelects(){
   const opts=segments.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
@@ -558,7 +563,10 @@ $("reportBtn").addEventListener("click",()=>{
   const id=$("reportSeg").value, hazard=$("reportHazard").value;
   citizenHazards[id]=citizenHazards[id]||[];
   if(!citizenHazards[id].includes(hazard)) citizenHazards[id].push(hazard);
-  $("reportOut").textContent="Report added. Risk score updated for everyone.";
+  if (window.SafeOffline) SafeOffline.enqueue("report", { zone_id:id, hazard });
+  $("reportOut").textContent = navigator.onLine
+    ? "Report added on this device and risk score updated here. (Demo build: saved on this device only — the full-stack build syncs reports to the server.)"
+    : "📥 You are offline — report saved on this device and risk score updated here. It has not been sent anywhere.";
   selectedId=id; refresh();
 });
 $("langBtn").addEventListener("click",()=>{ lang=lang==="en"?"ta":"en"; refresh(); });
@@ -736,10 +744,14 @@ $("voiceBtn").addEventListener("click", () => {
 $("sosBtn").addEventListener("click", () => {
   const s = segments.find(x=>x.id===selectedId) || segments[0];
   sosZones.add(s.id);
+  if (window.SafeOffline) SafeOffline.enqueue("sos",
+    { zone_id:s.id, need:$("sosNeed").value, persona });
   const msg = `🆘 SOS — ${$("sosNeed").value} at ${s.name}. Flood risk ${s.risk_score} (${s.risk_level}), ` +
     `water may reach ${s.forecast60} cm in 60 min. Persona: ${PERSONAS[persona].label}. ` +
     `Please send help / contact me. (Sent via SafePaadhai AI demo)`;
-  $("sosOut").innerHTML = `<b>SOS ready &amp; zone boosted in authority queue:</b><br>${msg}` +
+  $("sosOut").innerHTML = `<b>${navigator.onLine
+      ? "SOS ready &amp; saved on this device; zone boosted in authority queue:"
+      : "📥 You are offline — SOS saved on this device (not sent yet); zone boosted in authority queue:"}</b><br>${msg}` +
     `<br><button id="copySos" class="small" style="margin-top:8px">📋 Copy SOS message</button>`;
   const btn=$("copySos");
   if(btn) btn.addEventListener("click", async () => {
@@ -1122,6 +1134,7 @@ function initGeoMap() {
     const el = $("geoMap");
     if (!el) return resolve(false);
     if (!window.maplibregl) { geoFallbackList("MapLibre library did not load — check internet"); return resolve(false); }
+    if (!navigator.onLine) { geoFallbackList("you are offline — map tiles unavailable, last-saved risk data below"); return resolve(false); }
     geoSetStatus("Loading interactive geographical map…");
     try {
       geoMap = new maplibregl.Map({
@@ -1371,6 +1384,206 @@ initGeoControls();
 renderPersonas();
 refresh(); fillSelects(); showDetail("velachery");
 geoSelectedId="velachery"; renderGeoInfo("velachery");
+</script>
+<script>
+// SafePaadhai AI — offline mode (shared by full-stack and standalone builds;
+// the standalone file inlines this exact code).
+// What it does, honestly:
+//  - Registers the service worker so the app opens without a network.
+//  - Shows an online/offline pill with the time data was last saved.
+//    Offline data is last-saved demo data — never presented as live.
+//  - Persists persona/zone/scenario state on-device and restores it.
+//  - Queues SOS/report submissions made offline in localStorage and
+//    syncs them when the connection returns (full-stack build). In the
+//    standalone build there is no backend, so items stay clearly
+//    labelled "saved on this device" — never claimed as sent.
+//  - Offers an Install button only when the browser allows installing.
+(function () {
+  "use strict";
+  var QUEUE_KEY = "safepaadhai_offline_queue_v1";
+  var STATE_KEY = "safepaadhai_offline_state_v1";
+  var opts = { standalone: false, getState: null, applyState: null,
+               syncItem: null, onSynced: null };
+  var deferredInstall = null;
+  var syncing = false;
+
+  function readJSON(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full/blocked */ }
+  }
+  function fmtTime(ts) {
+    if (!ts) return "earlier";
+    return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  // ---- submission queue ----
+  function getQueue() { return readJSON(QUEUE_KEY, []); }
+  function setQueue(q) { writeJSON(QUEUE_KEY, q); renderStatus(); }
+  function enqueue(type, payload) {
+    var item = {
+      id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      type: type, payload: payload, queued_at: Date.now(), attempts: 0,
+    };
+    var q = getQueue();
+    var dupe = q.find(function (x) {
+      return x.type === type && JSON.stringify(x.payload) === JSON.stringify(payload);
+    });
+    if (dupe) { renderStatus(); return dupe; }
+    q.push(item); setQueue(q);
+    return item;
+  }
+  function queueLabel(item) {
+    var what = item.type === "sos" ? "🆘 SOS" : "📣 Hazard report";
+    var where = item.payload.zone_id || item.payload.zone || "";
+    return what + (where ? " (" + where + ")" : "") + " · " + fmtTime(item.queued_at);
+  }
+  async function syncQueue() {
+    if (syncing || opts.standalone || !opts.syncItem || !navigator.onLine) return;
+    var q = getQueue();
+    if (!q.length) return;
+    syncing = true;
+    var remaining = [];
+    var synced = 0;
+    for (var i = 0; i < q.length; i++) {
+      try {
+        await opts.syncItem(q[i]);   // resolves only when the API confirms
+        synced++;
+      } catch (e) {
+        q[i].attempts = (q[i].attempts || 0) + 1;
+        remaining.push(q[i]);        // keep for the next reconnect/retry
+      }
+    }
+    syncing = false;
+    setQueue(remaining);
+    if (synced && opts.onSynced) opts.onSynced(synced, remaining.length);
+  }
+
+  // ---- last-saved state ----
+  function saveState() {
+    if (!opts.getState) return;
+    try {
+      var state = opts.getState() || {};
+      state.saved_at = Date.now();
+      writeJSON(STATE_KEY, state);
+    } catch (e) { /* ignore */ }
+    renderStatus();
+  }
+  function loadState() { return readJSON(STATE_KEY, null); }
+  function lastSavedAt() {
+    var s = loadState();
+    return s && s.saved_at ? s.saved_at : null;
+  }
+
+  // ---- status pill + queue list + install button ----
+  function ensureBar() {
+    var bar = document.getElementById("offlineBar");
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = "offlineBar";
+    bar.setAttribute("role", "status");
+    bar.style.cssText = "margin:10px 14px 0;padding:10px 14px;border-radius:12px;" +
+      "border:1px solid #1e4a6b;background:#0a243d;color:#bfe9ff;font-size:13.5px;line-height:1.5";
+    var header = document.querySelector("header");
+    if (header && header.parentNode) header.parentNode.insertBefore(bar, header.nextSibling);
+    else document.body.insertBefore(bar, document.body.firstChild);
+    return bar;
+  }
+  function renderStatus() {
+    if (typeof document === "undefined" || !document.body) return;
+    var bar = ensureBar();
+    var q = getQueue();
+    var html;
+    if (navigator.onLine) {
+      html = "🟢 <b>Online</b> — this app is saved on your device and will keep working if the network drops during the flood.";
+    } else {
+      html = "🔴 <b>You are offline</b> — showing last saved data from <b>" + fmtTime(lastSavedAt()) +
+        "</b> (demo data, not live). Verdicts, Leave-Now countdown and the what-if simulator still work on-device. " +
+        "Map tiles you have not viewed may be unavailable — the location list still works.";
+    }
+    if (q.length) {
+      html += "<br>📥 <b>" + q.length + " item(s) queued</b> — " +
+        (opts.standalone
+          ? "saved on this device only (this demo has no backend, so nothing has been sent):"
+          : "will sync automatically when you are back online. Nothing is marked sent until the server confirms:") +
+        "<br>" + q.map(function (item) { return "• " + queueLabel(item); }).join("<br>");
+    }
+    if (deferredInstall) {
+      html += ' <button id="installBtn" type="button" style="margin-left:8px">📲 Install app</button>';
+    }
+    bar.innerHTML = html;
+    var btn = document.getElementById("installBtn");
+    if (btn) btn.addEventListener("click", async function () {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      try { await deferredInstall.userChoice; } catch (e) { /* dismissed */ }
+      deferredInstall = null;
+      renderStatus();
+    });
+  }
+
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:" && location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1") return;  // file:// etc: app still works inline
+    navigator.serviceWorker.register("sw.js").catch(function () {
+      /* Offline cache unavailable (e.g. opened as a single file).
+         The standalone build still runs fully on-device. */
+    });
+  }
+
+  function init(options) {
+    Object.assign(opts, options || {});
+    registerServiceWorker();
+    renderStatus();
+    window.addEventListener("online", function () { renderStatus(); syncQueue(); });
+    window.addEventListener("offline", function () { saveState(); renderStatus(); });
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredInstall = e;
+      renderStatus();
+    });
+    window.addEventListener("appinstalled", function () {
+      deferredInstall = null; renderStatus();
+    });
+    if (navigator.onLine) syncQueue();  // flush anything queued last session
+  }
+
+  window.SafeOffline = {
+    init: init, enqueue: enqueue, getQueue: getQueue, syncQueue: syncQueue,
+    saveState: saveState, loadState: loadState, renderStatus: renderStatus,
+    isOnline: function () { return navigator.onLine; },
+    _keys: { queue: QUEUE_KEY, state: STATE_KEY },
+  };
+})();
+</script>
+
+<script>
+// ===== Offline mode wiring (standalone build: no backend, queue stays
+// on-device and is labelled as such; core logic runs fully offline) =====
+if (window.SafeOffline) {
+  SafeOffline.init({
+    standalone: true,
+    getState: () => ({ persona, selectedId, lang, whatIfRain,
+      rain: $("rain").value, tide: $("tide").value, block: $("block").value }),
+  });
+  const savedState = SafeOffline.loadState();
+  if (savedState) {
+    if (PERSONAS[savedState.persona]) persona = savedState.persona;
+    if (savedState.lang) lang = savedState.lang;
+    if (savedState.rain != null) $("rain").value = savedState.rain;
+    if (savedState.tide != null) $("tide").value = savedState.tide;
+    if (savedState.block != null) $("block").value = savedState.block;
+    renderPersonas(); refresh(); fillSelects();
+    if (savedState.whatIfRain) setWhatIf(savedState.whatIfRain);
+    const zone = savedState.selectedId || "velachery";
+    showDetail(zone); geoSelectedId = zone; renderGeoInfo(zone);
+  }
+}
 </script>
 </body>
 </html>
