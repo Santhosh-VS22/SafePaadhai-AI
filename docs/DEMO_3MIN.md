@@ -26,5 +26,9 @@ acknowledge report. "Saved in the database, audit-logged."
 
 **2:35–3:00 Authority + close.** Action queue: pumps by risk × who is
 exposed, SOS boost. "Warnings don't save people. Decisions do.
-SafePaadhai AI — Monsoon Safety OS for Everyone." Backup: offline
-OPEN-THIS-APP.html + recorded video if venue Wi-Fi fails.
+SafePaadhai AI — Monsoon Safety OS for Everyone."
+**Offline closer (10 sec, if asked):** toggle airplane mode / DevTools
+offline and reload — "Floods kill networks first. SafePaadhai keeps
+deciding on last-saved data, labelled with its time, and queues your
+SOS until the network returns." Backup: OPEN-THIS-APP.html + recorded
+video if venue Wi-Fi fails.

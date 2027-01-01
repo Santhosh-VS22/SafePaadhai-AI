@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
 *Actual run: 1 January 2027 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 58 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if)
+## Result: 69 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if + 11 offline/PWA)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
@@ -53,6 +53,21 @@ place rejected; Tamil + English alerts; alert level filtering.
 - API: /api/leave-now + /api/what-if 200s with SIMULATION labelling;
   unknown zone/persona, out-of-range/non-numeric extra rain → structured
   400 with field name; OpenAPI lists both endpoints
+
+### Offline mode / PWA (tests/test_offline.py)
+- Service worker: versioned caches, install/activate cleanup, fetch
+  handler that never caches non-GET (SOS/reports/auth always network),
+  app-shell precache with per-file failure tolerance, navigation +
+  API network-first with last-saved fallback, auth never cached
+- Manifest: valid JSON, standalone display, 192/512 icons exist
+- Both builds reference manifest + theme-color + offline module
+  (inlined verbatim in standalone; index ≡ OPEN-THIS-APP byte-identical)
+- Queue: SOS/report enqueue offline with honest "not sent yet" label,
+  sync-on-reconnect wiring, geo-map offline fallback in both builds
+- Backend serves /sw.js (no-cache), /manifest.webmanifest
+  (application/manifest+json), icons; CSP allows worker/manifest
+- Queue logic also simulated in Node: dedupe, offline pill, failed
+  sync stays queued with attempt count, retry syncs, state restore
 
 ### ML evaluation (holdout, SYNTHETIC data — not real-world accuracy)
 - Holdout size: 1200 · Accuracy: 0.9325 ·
