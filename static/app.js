@@ -384,7 +384,12 @@ $("classifyBtn").addEventListener("click", async () => {
   try {
     const { classification } = await api("/api/classify",
       { method: "POST", body: JSON.stringify({ text }) });
-    if (classification.hazard) {
+    if (classification.hazard && classification.low_confidence) {
+      // Do not auto-select a guess: the user must confirm manually.
+      $("reportHazard").value = "";
+      $("reportOut").innerHTML =
+        `⚠️ AI is not sure (best guess <b>${classification.hazard}</b>, only ${Math.round(classification.confidence * 100)}% confidence). Please choose the hazard manually above to confirm before submitting.`;
+    } else if (classification.hazard) {
       $("reportHazard").value = classification.hazard;
       $("reportOut").innerHTML =
         `🤖 AI classified this as <b>${classification.hazard}</b> (${Math.round(classification.confidence * 100)}% confidence). You can change it before submitting.`;
