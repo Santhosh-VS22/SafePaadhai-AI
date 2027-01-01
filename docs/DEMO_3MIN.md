@@ -12,7 +12,12 @@ model card admits synthetic training data."
 GO. Same street, different decision, personal checklist. Tap 🔊 Tamil
 voice alert, toggle large text.
 
-**1:30–2:00 Route + safe point.** Safest route Semmancheri → Anna Nagar
+**1:30–1:50 Leave-Now + What-if.** Student in Velachery: "Safe window
+open." Drag the What-if slider to +60 mm — "SIMULATION, clearly
+labelled — and now the countdown appears: leave within the hour. For
+an elderly resident it was DO NOT GO all along." Reset the slider.
+
+**1:50–2:10 Route + safe point.** Safest route Semmancheri → Anna Nagar
 with risk proof; nearest safe shelter routing.
 
 **2:00–2:35 Citizen + officer loop.** Type "manhole cover missing…",

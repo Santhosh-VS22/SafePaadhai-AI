@@ -1,7 +1,7 @@
 # SafePaadhai AI — Testing Report
-*Actual run: 31 December 2026 · Command: `python3 -m unittest discover -s tests -v`*
+*Actual run: 1 January 2027 · Command: `python3 -m unittest discover -s tests -v`*
 
-## Result: 42 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API)
+## Result: 58 tests, all passing (8 core-logic + 20 V3 integration/ML + 14 geo API + 16 Leave-Now/What-if)
 
 ### Core logic (tests/test_safepaadhai.py)
 Risk scores in range + explained; extreme rain riskier than calm; blocked
@@ -37,6 +37,22 @@ place rejected; Tamil + English alerts; alert level filtering.
 - Live data: all sources demo/non-live by default; configured weather
   feed failure falls back to `demo_fallback`, never fake-live
 - OpenAPI lists all 7 geo endpoints
+
+### Leave-Now countdown + What-if simulator (tests/test_leave_now.py)
+- Countdown math: already above limit → DO_NOT_GO (0 min); crossing
+  ≤30 min → LEAVE_NOW with clock time; ≤3 h → LEAVE_BEFORE; not rising
+  or crossing beyond 3 h → SAFE_WINDOW; same street gives different
+  countdowns per persona (elderly DO_NOT_GO vs student 60 min vs
+  ambulance 110 min at +50 mm what-if trend)
+- Officer: queue priority + impassable (~45 cm) estimate, no personal limit
+- What-if monotonicity: +25/+50/+100 mm never lowers any zone's
+  forecast depth or risk score; Velachery student countdown pulls in
+  SAFE_WINDOW (225 min) → LEAVE_BEFORE 60 min (+50 mm) → ~35 min (+100 mm)
+- Base scenario/data never mutated; reset (extra=0) reproduces the
+  original assessment exactly
+- API: /api/leave-now + /api/what-if 200s with SIMULATION labelling;
+  unknown zone/persona, out-of-range/non-numeric extra rain → structured
+  400 with field name; OpenAPI lists both endpoints
 
 ### ML evaluation (holdout, SYNTHETIC data — not real-world accuracy)
 - Holdout size: 1200 · Accuracy: 0.9325 ·

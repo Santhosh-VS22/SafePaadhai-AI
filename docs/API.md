@@ -33,6 +33,22 @@ Auth: `Authorization: Bearer <token>` from register/login. Errors are structured
 | GET | `/api/history?zone=&hours=` | – | Risk trend: DB sensor readings if present, else clearly-labelled demo series |
 | GET | `/api/routes/compare?from=&to=` | – | Safest vs shortest route: distance, ETA estimate, max/avg risk, high-risk zones, warnings, Google Maps URL, disclaimer |
 | GET | `/api/live-data` | – | Live-data source status (rainfall/weather/sensors/citizen/authority); demo vs configured, never fake-live |
+| GET | `/api/leave-now?zone=&persona=&extra_rain_mm=&extra_blockage_pct=` | – | Leave-Now countdown: minutes until forecast depth crosses the persona's safe limit (DO_NOT_GO / LEAVE_NOW ≤30 min / LEAVE_BEFORE ≤3 h with clock time / SAFE_WINDOW; officer gets queue priority + impassable estimate). Estimate from simulated trend — not a guarantee |
+| GET | `/api/what-if?persona=&extra_rain_mm=&extra_blockage_pct=` | – | What-if simulator: all 17 zones recomputed with extra rain (0–100 mm) on top of the scenario — depth/risk/verdict/countdown + summary. Labelled SIMULATION, not live data; base data never mutated |
+
+Example — Leave-Now countdown (Velachery, student, +50 mm what-if rain):
+```bash
+curl "localhost:8000/api/leave-now?zone=velachery&persona=student&extra_rain_mm=50"
+# {"ok":true,"leave_now":{"state":"LEAVE_BEFORE","minutes_to_limit":60,
+#  "headline":"Leave within ~60 min","is_simulation":true, ...}}
+curl "localhost:8000/api/what-if?persona=elderly&extra_rain_mm=50"
+# all zones recomputed; "simulation_label":"SIMULATION — what-if scenario, not live data"
+```
+Countdown formula: `minutes = (persona_limit_cm − current_depth_cm) /
+(forecast_60_min_cm − current_depth_cm) × 60`, from the water-balance
+trend. Already above the limit → `DO_NOT_GO`; not rising or crossing
+beyond 3 hours → `SAFE_WINDOW`. Invalid zone/persona/extra rain →
+structured 400.
 
 Example — AI classification:
 ```bash
