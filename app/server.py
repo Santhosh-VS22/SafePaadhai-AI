@@ -31,6 +31,7 @@ from .geo import (compare_routes, history_for, live_data_status,
                   risk_zones_geojson, utc_now_iso)
 from .leave_now import leave_now, scenario_with_extra, what_if
 from .routing import safest_route
+from .voice_assistant import answer_query as voice_answer_query
 from .validation import (HAZARDS, PERSONAS, SOS_NEEDS, STATUSES, ValidationError,
                          number, optional_str, require_choice, require_email,
                          require_password, require_str, scenario_from_query)
@@ -444,6 +445,19 @@ class Handler(BaseHTTPRequestHandler):
             revoke_session(conn, token)
             return self._send_json({"ok": True, "message": "Logged out"})
 
+        if method == "POST" and path == "/api/voice/query":
+            payload = self._body()
+            text = require_str(payload, "text", 1, 500)
+            lang = require_choice(payload, "lang", {"en", "ta"}, default="en")
+            persona = require_choice(payload, "persona", PERSONAS,
+                                     default="student")
+            current_zone = payload.get("zone_id") or payload.get("current_zone")
+            if current_zone is not None and current_zone not in ZONE_IDS:
+                raise ValidationError("zone_id", f"unknown zone: {current_zone}")
+            return self._send_json(voice_answer_query(
+                text, lang=lang, persona=persona, scenario=scenario,
+                extra_hazards=db_hazards(conn), current_zone=current_zone))
+
         if method == "POST" and path == "/api/classify":
             payload = self._body()
             text = require_str(payload, "text", 3, 500)
@@ -612,6 +626,22 @@ OPENAPI = {
                           "404": {"description": "SOS not found"}}}},
         "/api/reports": {"get": {"summary": "List reports"},
                          "post": {"summary": "Create report (AI classifies description)"}},
+        "/api/voice/query": {"post": {
+            "summary": "Tamil/English voice-assistant query (rule-based intent parser, not an LLM): safety, countdown, route, safe point, what-if, SOS guidance",
+            "requestBody": {"required": True, "content": {"application/json": {
+                "schema": {"type": "object", "required": ["text"],
+                           "properties": {
+                               "text": {"type": "string",
+                                        "example": "வேளச்சேரி பாதுகாப்பா?"},
+                               "lang": {"type": "string",
+                                        "enum": ["en", "ta"], "default": "en"},
+                               "persona": {"type": "string",
+                                           "enum": ["student", "elderly",
+                                                    "parent", "delivery",
+                                                    "ambulance", "officer"]},
+                               "zone_id": {"type": "string"}}}}}},
+            "responses": {"200": {"description": "Structured answer: intent, zone, persona, verdict, countdown_minutes, reply_text, reply_lang, actions"},
+                          "400": {"description": "Structured validation error (empty text, bad lang/persona/zone)"}}}},
         "/api/classify": {"post": {"summary": "AI hazard classification of free text"}},
         "/api/sos": {"post": {"summary": "Create SOS"},
                      "get": {"summary": "List SOS (officer/admin only)",
