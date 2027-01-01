@@ -100,7 +100,7 @@ Rain + tide + water-level sensors + drain health + citizen reports
 - `architecture.md`: full AWS design and MVP-vs-production table.
 
 ### Tests
-94 automated tests verify score ranges, explainability, monotonicity
+103 automated tests verify score ranges, explainability, monotonicity
 (more rain / more blockage ⇒ more risk), queue ranking, routing, bilingual
 alerts, backend/auth/ML, geo APIs, Leave-Now/What-if, offline/PWA and
 audit fixes (classifier low-confidence guard, OpenAPI, HEAD):
