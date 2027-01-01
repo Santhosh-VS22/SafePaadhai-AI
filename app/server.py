@@ -105,7 +105,8 @@ class Handler(BaseHTTPRequestHandler):
                          "connect-src 'self' https://router.project-osrm.org "
                          "https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com "
                          "https://server.arcgisonline.com; "
-                         "worker-src 'self' blob:; child-src 'self' blob:")
+                         "worker-src 'self' blob:; child-src 'self' blob:; "
+                         "manifest-src 'self'")
 
     def _error(self, err: ApiError):
         self._send_json({"ok": False, "error": {"code": err.code,
@@ -199,16 +200,38 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # never leak stack traces to clients
             self._error(ApiError(500, "internal_error", f"Unexpected error: {type(exc).__name__}"))
 
+    # PWA files live at the repo root so the service worker scope covers
+    # the whole app (same layout as GitHub Pages).
+    _PWA_FILES = {"sw.js", "manifest.webmanifest", "icon.svg",
+                  "icons/icon-192.png", "icons/icon-512.png"}
+    _CONTENT_TYPES = {".webmanifest": "application/manifest+json",
+                      ".js": "text/javascript; charset=utf-8",
+                      ".svg": "image/svg+xml", ".png": "image/png"}
+
     def _static(self, path: str):
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        target = (STATIC / name).resolve()
-        if STATIC.resolve() not in target.parents or not target.is_file():
+        if name in self._PWA_FILES:
+            target = (ROOT / name).resolve()
+            if ROOT.resolve() not in target.parents:
+                raise ApiError(404, "not_found", "File not found")
+        else:
+            target = (STATIC / name).resolve()
+            if STATIC.resolve() not in target.parents:
+                raise ApiError(404, "not_found", "File not found")
+        if not target.is_file():
             raise ApiError(404, "not_found", "File not found")
         body = target.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type",
-                         mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+                         self._CONTENT_TYPES.get(target.suffix)
+                         or mimetypes.guess_type(target.name)[0]
+                         or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
+        if name == "sw.js":
+            # Browsers must always revalidate the service worker itself,
+            # or offline users would be stuck on an old app version.
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Service-Worker-Allowed", "/")
         self._security_headers()
         self.end_headers()
         self.wfile.write(body)
