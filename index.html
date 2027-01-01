@@ -108,6 +108,20 @@ body.large{font-size:118%} body.large .detail,body.large .output{line-height:1.8
   .geo-card.geo-light .detail{background:#f4faff;color:#123}
   .geo-card.geo-light .why{color:#456}
   .maplibregl-ctrl-attrib{font-size:10px}
+
+/* ---- Leave-Now countdown + What-if simulator ---- */
+.hidden{display:none!important}
+.leave-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:18px;align-items:start}
+@media(max-width:820px){.leave-grid{grid-template-columns:1fr}}
+.whatif-banner{background:#3a2a03;border:1px solid var(--amber);color:#ffe1a8;
+border-radius:10px;padding:9px 13px;font-weight:700;margin:8px 0}
+.leave-headline{font-size:30px;font-weight:800;line-height:1.15;margin:4px 0}
+.leave-clock{font-size:17px;font-weight:700;color:var(--text)}
+.leave-note{color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:8px}
+.whatif-box{background:#081b2f;border:1px solid #173a58;border-radius:14px;padding:14px}
+.whatif-box h3{margin:0 0 10px;font-size:16px}
+.whatif-box label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}
+.whatif-box b{color:var(--text)}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -214,6 +228,27 @@ async function showExactRoute(pathIds){
     <input id="tide" type="range" min="0" max="18" value="9"></label>
   <label>Extra drain blockage <b id="blockVal">0%</b>
     <input id="block" type="range" min="0" max="40" value="0"></label>
+</section>
+
+<section class="card leave-card" id="leaveNowCard" aria-label="Leave-Now countdown and what-if rain simulator">
+  <div class="leave-grid">
+    <div>
+      <h2>⏱️ Leave Now or Wait?</h2>
+      <div id="whatIfBanner" class="whatif-banner hidden" role="alert">🧪 SIMULATION — what-if scenario, not live data</div>
+      <div id="leaveNowOut" class="output">Pick your persona and tap a zone — we estimate how long before water crosses your safe limit.</div>
+    </div>
+    <div class="whatif-box">
+      <h3>🌧️ What-if rain simulator</h3>
+      <label>Extra rain in the next hour <b id="whatIfVal">+0 mm</b>
+        <input id="whatIfRain" type="range" min="0" max="100" step="5" value="0"
+               aria-label="Extra rainfall in millimetres"></label>
+      <div class="row" style="margin-top:8px">
+        <button id="whatIfReset" type="button">↺ Reset simulation</button>
+      </div>
+      <p class="hint">Drag to ask “what if 50 mm more rain falls?” — the map, verdicts
+      and countdown recompute live. Base data is never changed; reset restores it.</p>
+    </div>
+  </div>
 </section>
 
 <main>
@@ -367,7 +402,7 @@ function scenario() {
   $("rainVal").textContent = $("rain").value + " mm/hr";
   $("tideVal").textContent = ($("tide").value/10).toFixed(1) + " m";
   $("blockVal").textContent = $("block").value + "%";
-  return { rainfall:+$("rain").value, tide:$("tide").value/10, blockDelta:$("block").value/100 };
+  return { rainfall:+$("rain").value + whatIfRain, tide:$("tide").value/10, blockDelta:$("block").value/100 };
 }
 function level(score){ return score>=75?"CRITICAL":score>=55?"HIGH":score>=35?"MODERATE":"LOW"; }
 
@@ -600,7 +635,74 @@ function renderAmISafe(){
     <b>${p.label}</b> in <b>${s.name}</b>: water may reach <b>${s.forecast60} cm</b> in 60 min
     (your safe limit ≈ ${p.threshold===999?"—":p.threshold+" cm"}).<br>${p.advice}
     <ul class="checklist">${p.checklist.map(c=>`<li>${c}</li>`).join("")}</ul>`;
+  renderLeaveNow();
 }
+
+// ---- Leave-Now countdown + What-if rain simulator ----
+// Countdown = minutes until forecast water depth crosses YOUR persona
+// limit, from the current trend (forecast60 - current depth). Estimate
+// from simulated/demo sensors, never a guarantee. The what-if slider
+// adds extra rain on top of the scenario and recomputes everything;
+// base data is never mutated and reset restores it exactly.
+let whatIfRain = 0;
+const LEAVE_COLOUR = { DO_NOT_GO:"#ff3b57", LEAVE_NOW:"#ff3b57",
+  LEAVE_BEFORE:"#ffb020", SAFE_WINDOW:"#2ed573", ACT_ON_QUEUE:"#ff7a1a" };
+function leaveClock(minutes){
+  return new Date(Date.now()+minutes*60000)
+    .toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+}
+function computeLeaveNow(s){
+  const p=PERSONAS[persona], cur=s.water_depth_cm, f60=s.forecast60;
+  const rise=Math.round((f60-cur)*100)/100;
+  const out={zone:s.name, cur, f60, rise, limit:p.threshold};
+  if(persona==="officer"){
+    const mins = cur>=45 ? 0 : rise>0 ? Math.round((45-cur)/rise*60) : null;
+    return {...out, state:"ACT_ON_QUEUE",
+      headline:`ACT ON THE QUEUE — priority ${s.priority_score}`,
+      detail:`${s.name} is ${s.risk_level} risk (${s.risk_score}). ${s.recommended_action}.` +
+        (mins!==null ? ` Street may become impassable (~45 cm) in ~${mins} min.` : "")};
+  }
+  if(cur>=p.threshold)
+    return {...out, state:"DO_NOT_GO", minutes:0,
+      headline:"⛔ DO NOT GO — already above your limit",
+      detail:`Water is already ~${cur} cm in ${s.name}; your safe limit is ~${p.threshold} cm. Move to a safe point with help, or wait for the official all-clear.`};
+  const mins = rise>0 ? (p.threshold-cur)/rise*60 : null;
+  if(mins===null || mins>180)
+    return {...out, state:"SAFE_WINDOW", minutes:mins===null?null:Math.round(mins),
+      headline:"✅ Safe window open",
+      detail:`At the current trend, ${s.name} is not expected to cross your ~${p.threshold} cm limit in the next 3 hours. Re-check before travelling.`};
+  if(mins<=30)
+    return {...out, state:"LEAVE_NOW", minutes:Math.round(mins),
+      headline:`🚨 LEAVE NOW — ~${Math.round(mins)} min left`,
+      detail:`Water in ${s.name} is estimated to cross your ~${p.threshold} cm limit by ${leaveClock(mins)}. Leave now or move to the nearest safe point.`};
+  return {...out, state:"LEAVE_BEFORE", minutes:Math.round(mins),
+    headline:`⏱️ Leave within ~${Math.round(mins)} min`,
+    detail:`Water in ${s.name} is estimated to cross your ~${p.threshold} cm limit by ${leaveClock(mins)}. Plan to leave well before then.`};
+}
+function renderLeaveNow(){
+  const banner=$("whatIfBanner");
+  if(banner) banner.classList.toggle("hidden", whatIfRain<=0);
+  const val=$("whatIfVal"); if(val) val.textContent="+"+whatIfRain+" mm";
+  const s=segments.find(x=>x.id===selectedId) || segments[0];
+  const box=$("leaveNowOut"); if(!s || !box) return;
+  const ln=computeLeaveNow(s);
+  box.innerHTML=`
+    <div class="leave-headline" style="color:${LEAVE_COLOUR[ln.state]}">${ln.headline}</div>
+    <b>${PERSONAS[persona].label}</b> in <b>${ln.zone}</b> · water now <b>${ln.cur} cm</b>
+    → in 60 min <b>${ln.f60} cm</b> (${ln.rise>=0?"rising":"falling"} ${Math.abs(ln.rise)} cm/hr)
+    ${ln.limit===999?"":`· your limit ≈ <b>${ln.limit} cm</b>`}<br>${ln.detail}
+    <div class="leave-note">${whatIfRain>0?"🧪 SIMULATION with +"+whatIfRain+" mm extra rain — not live data. ":""}
+    Estimate from the simulated/demo sensor trend — not a guarantee. Supports, never replaces,
+    official IMD / municipal warnings.</div>`;
+}
+function setWhatIf(mm){
+  whatIfRain=mm;
+  const slider=$("whatIfRain"); if(slider) slider.value=mm;
+  refresh();
+}
+$("whatIfRain")?.addEventListener("input", e=>setWhatIf(+e.target.value));
+$("whatIfReset")?.addEventListener("click", ()=>setWhatIf(0));
+
 function nearestSafePoint(){
   const from = selectedId || "velachery";
   const byId = Object.fromEntries(segments.map(s=>[s.id,s]));
@@ -680,6 +782,11 @@ $("demoBtn").addEventListener("click", async () => {
   showDetail("velachery"); await wait(3000);
   say("One flood, many journeys. Switch to Elderly / Wheelchair — the same street becomes DO NOT GO, with a personal checklist.");
   persona="elderly"; renderPersonas(); refresh(); await wait(3200);
+  say("Leave Now or Wait? For a student the window is still open — now drag the What-if slider: 60 mm extra rain and the countdown appears. Simulation, clearly labelled.");
+  persona="student"; renderPersonas(); refresh();
+  $("leaveNowCard")?.scrollIntoView({behavior:"smooth",block:"center"});
+  setWhatIf(60); await wait(3600);
+  setWhatIf(0); await wait(800);
   say("One tap finds the nearest safe shelter and a route that avoids critical zones.");
   nearestSafePoint(); await wait(3200);
   say("A resident reports an open manhole — the street re-scores instantly for everyone.");
