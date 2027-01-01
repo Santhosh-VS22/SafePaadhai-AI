@@ -29,6 +29,7 @@ from .risk_engine import action_queue, assess_all
 from .geo import (compare_routes, history_for, live_data_status,
                   location_detail, location_payload, nearby_locations,
                   risk_zones_geojson, utc_now_iso)
+from .leave_now import leave_now, scenario_with_extra, what_if
 from .routing import safest_route
 from .validation import (HAZARDS, PERSONAS, SOS_NEEDS, STATUSES, ValidationError,
                          number, optional_str, require_choice, require_email,
@@ -333,6 +334,29 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/api/live-data":
             return self._send_json(live_data_status(conn))
 
+        # ------------- Leave-Now countdown + What-if simulator -------------
+        if method == "GET" and path in ("/api/leave-now", "/api/what-if"):
+            persona = query.get("persona", ["student"])[0]
+            if persona not in PERSONAS:
+                raise ValidationError("persona", "unknown persona")
+            extra_rain = self._query_float(query, "extra_rain_mm", 0, 100,
+                                           default=0.0)
+            extra_block = self._query_float(query, "extra_blockage_pct",
+                                            0, 40, default=0.0) / 100.0
+            if path == "/api/what-if":
+                return self._send_json(what_if(
+                    scenario, persona, extra_rain, extra_block,
+                    db_hazards(conn)))
+            zone_id = query.get("zone", ["velachery"])[0]
+            if zone_id not in ZONE_IDS:
+                raise ValidationError("zone", f"unknown zone: {zone_id}")
+            sim = scenario_with_extra(scenario, extra_rain, extra_block)
+            seg = next(s for s in enriched_segments(conn, sim)
+                       if s["id"] == zone_id)
+            return self._send_json({"ok": True,
+                                    "leave_now": leave_now(seg, persona,
+                                                           extra_rain)})
+
         if method == "GET" and path == "/api/safe-points":
             rows = [dict(r) for r in conn.execute(
                 "SELECT * FROM safe_points ORDER BY name")]
@@ -523,6 +547,8 @@ OPENAPI = {
         "/api/history": {"get": {"summary": "Historical risk trend for a zone (zone,hours); demo-labelled if no readings"}},
         "/api/routes/compare": {"get": {"summary": "Safest vs shortest route comparison (from,to) with disclaimer"}},
         "/api/live-data": {"get": {"summary": "Live-data source integration status (demo vs configured)"}},
+        "/api/leave-now": {"get": {"summary": "Leave-Now countdown for zone+persona (zone,persona,extra_rain_mm,extra_blockage_pct); estimate from simulated trend, not a guarantee"}},
+        "/api/what-if": {"get": {"summary": "What-if rain simulator: all zones recomputed with extra_rain_mm on top of scenario (persona,extra_rain_mm,extra_blockage_pct); labelled SIMULATION, not live data"}},
     },
 }
 
