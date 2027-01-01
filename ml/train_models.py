@@ -139,6 +139,11 @@ HAZARD_EXAMPLES = {
         "thanni nikkudhu theru fulla vellam",
         "water stagnant on road vehicles stuck",
         "area submerged after rain water everywhere",
+        "waterlogging near station road",
+        "severe waterlogging in our area after rain",
+        "waterlogging on main road traffic moving slow",
+        "theru la waterlogging thanni nikkudhu",
+        "waterlogging reported near bus stop street flooded",
     ],
     "electrical hazard": [
         "electric wire fallen in water sparking",
@@ -164,8 +169,15 @@ HAZARD_EXAMPLES = {
 }
 
 
+# Spelling variants of the same hazard word must land on one token,
+# otherwise "waterlogging" (the category name itself!) is unseen in
+# training and Naive Bayes guesses from the remaining words.
+TOKEN_SYNONYMS = {"waterlogging": "waterlogged", "waterlog": "waterlogged"}
+
+
 def tokenise(text: str) -> list[str]:
-    return re.findall(r"[a-z]+", text.lower())
+    return [TOKEN_SYNONYMS.get(tok, tok)
+            for tok in re.findall(r"[a-z]+", text.lower())]
 
 
 def train_naive_bayes(examples: dict) -> dict:

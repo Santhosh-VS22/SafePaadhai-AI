@@ -97,12 +97,12 @@
       "waterlogging"
     ],
     "log_prior": {
-      "blocked drain": -1.791759469228055,
-      "electrical hazard": -1.791759469228055,
-      "fallen tree": -1.791759469228055,
-      "open manhole": -1.791759469228055,
-      "underpass flooding": -1.791759469228055,
-      "waterlogging": -1.791759469228055
+      "blocked drain": -1.9459101490553135,
+      "electrical hazard": -1.9459101490553135,
+      "fallen tree": -1.9459101490553135,
+      "open manhole": -1.9459101490553135,
+      "underpass flooding": -1.9459101490553135,
+      "waterlogging": -1.252762968495368
     },
     "word_counts": {
       "blocked drain": {
@@ -229,30 +229,43 @@
         "back": 1
       },
       "waterlogging": {
-        "street": 1,
+        "street": 2,
         "fully": 1,
-        "waterlogged": 1,
+        "waterlogged": 6,
         "knee": 1,
         "deep": 1,
         "water": 4,
-        "road": 2,
-        "flooded": 1,
+        "road": 4,
+        "flooded": 2,
         "entering": 1,
         "houses": 1,
-        "thanni": 1,
-        "nikkudhu": 1,
-        "theru": 1,
+        "thanni": 2,
+        "nikkudhu": 2,
+        "theru": 2,
         "fulla": 1,
         "vellam": 1,
         "stagnant": 1,
-        "on": 1,
+        "on": 2,
         "vehicles": 1,
         "stuck": 1,
-        "area": 1,
+        "area": 2,
         "submerged": 1,
-        "after": 1,
-        "rain": 1,
-        "everywhere": 1
+        "after": 2,
+        "rain": 2,
+        "everywhere": 1,
+        "near": 2,
+        "station": 1,
+        "severe": 1,
+        "in": 1,
+        "our": 1,
+        "main": 1,
+        "traffic": 1,
+        "moving": 1,
+        "slow": 1,
+        "la": 1,
+        "reported": 1,
+        "bus": 1,
+        "stop": 1
       }
     },
     "class_word_total": {
@@ -261,9 +274,9 @@
       "fallen tree": 27,
       "open manhole": 30,
       "underpass flooding": 27,
-      "waterlogging": 28
+      "waterlogging": 58
     },
-    "vocab_size": 108
+    "vocab_size": 116
   },
   "hazard_train_accuracy_authored_examples": 1.0
 }
