@@ -22,7 +22,7 @@ git clone https://github.com/Santhosh-VS22/SafePaadhai-AI.git
 cd SafePaadhai-AI
 python3 ml/train_models.py   # train the ML models
 python3 run.py               # http://localhost:8000
-python3 -m unittest discover -s tests -v   # 79 tests
+python3 -m unittest discover -s tests -v   # 94 tests
 ```
 Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 `citizen@safepaadhai.demo / Citizen@123` (change via `.env`, see `.env.example`)
@@ -42,14 +42,14 @@ Demo logins: `officer@safepaadhai.demo / Officer@123` ·
 ## 📂 Repository structure
 ```
 index.html / OPEN-THIS-APP.html   Browser demo (GitHub Pages)
-static/                           Frontend: index.html, app.js, styles.css
-app/                              Backend: server, db, auth, ml, risk engine, routing, geo
+static/                           Frontend: index.html, app.js, voice.js, offline.js, styles.css
+app/                              Backend: server, db, auth, ml, risk engine, routing, geo, voice assistant
 ml/train_models.py                ML training pipeline (+ model.json)
 data/                             Sample sensor data
 docs/                             Report, API docs, architecture, testing, Q&A
 aws/                              Lambda handler, SAM template, architecture notes
 scripts/                          Sensor simulator
-tests/                            79 automated tests
+tests/                            94 automated tests
 ```
 
 ## ✨ Features
@@ -66,7 +66,7 @@ recompute live, labelled SIMULATION, base data never mutated) ·
 **Offline mode (PWA)** — installable; verdicts/countdown/what-if keep
 working with no network on last-saved data (timestamp shown, never
 called live); SOS/reports queue on-device and sync on reconnect ·
-60-second Judge Demo.
+**Tamil + English voice assistant** — ask by voice or typing ("வேளச்சேரி பாதுகாப்பா?" / "Safe route to Anna Nagar"); rule-based intent parser (not an LLM) answering from the real verdict/countdown/route engine, spoken reply in the same language · 60-second Judge Demo.
 
 ## 📴 Offline mode — try it
 Open the live app once while online (the service worker saves it on
@@ -79,6 +79,26 @@ is queued visibly on the device (never claimed as sent) and syncs
 automatically when the connection returns (full-stack build; the
 standalone demo keeps it labelled "saved on this device"). Unviewed
 map tiles may be unavailable offline — the location list still works.
+
+
+## 🎙️ Voice assistant — Tamil + English
+
+Tap **🎙️ Tap and speak** (தமிழ் / English toggle), type a question, or
+tap an example chip. Try: *“வேளச்சேரி பாதுகாப்பா?”*, *“eppo kelambanum?”*,
+*“Is Velachery safe for elderly?”*, *“Safe route to Anna Nagar”*,
+*“What if 50 mm more rain falls in Velachery?”* Answers use your persona,
+the Leave-Now countdown and the safest route, and are spoken back in the
+same language. Understanding is a **rule-based intent parser**
+(`app/voice_assistant.py`, `POST /api/voice/query`) — not an LLM; unknown
+questions get example questions, never a made-up answer, and SOS questions
+direct you to 112 + the SOS card without claiming anything was sent.
+
+Browser honesty: speech recognition uses the Web Speech API — **Chrome /
+Edge work best**, mic permission is required, and in some browsers
+recognition is processed online (so voice input may need internet even
+though the app itself works offline). Typed questions and example chips
+always work without a mic; the Judge Demo uses a typed Tamil example so
+it never depends on hall noise or mic permission.
 
 ## 🧠 AI honesty
 ML models are trained on documented **synthetic/authored data** (holdout:
@@ -115,7 +135,7 @@ the questions people and authorities actually face:
 Backend REST API + SQLite database + authentication/roles + trained ML
 models (risk classifier + hazard text classifier) + geographical risk
 intelligence map (MapLibre/OSM, graph→map navigation, route comparison)
-+ 79 automated tests.
++ 94 automated tests.
 Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_REPORT.md`, `docs/API.md`,
 `docs/ARCHITECTURE.md`, `docs/TESTING_REPORT.md`, `docs/JUDGE_QA_32.md`,
 `docs/DEMO_3MIN.md`, `docs/MODULE_GUIDE.md`, `docs/TEAM_CONTRIBUTIONS.md`.
@@ -123,7 +143,7 @@ Docs: `docs/GEO_RISK_INTELLIGENCE.md`, `docs/AUDIT_AND_PLAN.md`, `docs/PROJECT_R
 ```bash
 python3 ml/train_models.py   # train ML models (synthetic data, labelled)
 python3 run.py               # full app: http://localhost:8000
-python3 -m unittest discover -s tests -v   # 79 tests
+python3 -m unittest discover -s tests -v   # 94 tests
 ```
 Demo logins: officer@safepaadhai.demo / Officer@123 ·
 citizen@safepaadhai.demo / Citizen@123 (change via env, see .env.example)

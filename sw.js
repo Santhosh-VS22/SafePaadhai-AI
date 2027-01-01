@@ -6,7 +6,7 @@
 //    the page queues them visibly in localStorage instead.
 //  - Cached API data is last-saved demo data; the UI labels it with the
 //    time it was saved and never calls it live while offline.
-const CACHE_VERSION = "safepaadhai-v1";
+const CACHE_VERSION = "safepaadhai-v2";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 
@@ -19,8 +19,8 @@ const PRECACHE = [
   "./manifest.webmanifest", "./icon.svg",
   "./icons/icon-192.png", "./icons/icon-512.png",
   "./static/index.html", "./static/app.js", "./static/styles.css",
-  "./static/offline.js",
-  "./app.js", "./styles.css", "./offline.js",
+  "./static/offline.js", "./static/voice.js",
+  "./app.js", "./styles.css", "./offline.js", "./voice.js",
   // Map libraries, so the geo map can still open offline (tiles that
   // were viewed before come from the runtime cache; unviewed areas
   // show the in-app location-list fallback, never a blank screen).
